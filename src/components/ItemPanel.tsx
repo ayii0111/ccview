@@ -1,6 +1,8 @@
 import React from 'react';
 import { Box, Text } from 'ink';
-import type { AnyItem, CategoryKind, ItemGroup } from '../types.js';
+import type { AnyItem, CategoryKind, ItemGroup, SortMode, TimeInfo } from '../types.js';
+import { parentOf, formatAge } from '../parent.js';
+import { homedir } from 'os';
 import { ScopeBadge } from './ScopeBadge.js';
 import { PluginBadge } from './PluginBadge.js';
 import { SearchBar } from './SearchBar.js';
@@ -9,6 +11,7 @@ interface Props {
   items: AnyItem[];
   /** When set, items are shown under group headers (items === groups' items flattened). */
   groups?: ItemGroup[] | null;
+  sortMode?: SortMode;
   selectedIndex: number;
   active: boolean;
   category: CategoryKind;
@@ -23,7 +26,9 @@ interface Props {
 
 function itemName(item: AnyItem): string {
   if ('name' in item) return (item as { name: string }).name;
-  return item.id;
+  // Rules have no name: show the file path
+  if ('wordCount' in item) return item.filePath.replace(homedir(), '~');
+  return (item as { id: string }).id;
 }
 
 function itemScope(item: AnyItem): 'global' | 'project' | null {
@@ -31,16 +36,10 @@ function itemScope(item: AnyItem): 'global' | 'project' | null {
   return null;
 }
 
-// Parent container badge: plugin for skills/agents/commands, marketplace for plugins.
-function itemParent(item: AnyItem): { name: string; color: string } | undefined {
-  if ('pluginSource' in item) {
-    const name = (item as { pluginSource?: string }).pluginSource;
-    return name ? { name, color: 'magenta' } : undefined;
-  }
-  if ('marketplace' in item && !('pluginCount' in item)) {
-    const name = (item as { marketplace?: string }).marketplace;
-    return name ? { name, color: 'green' } : undefined;
-  }
+function itemTime(item: AnyItem, mode: SortMode): number | undefined {
+  const t = item as TimeInfo;
+  if (mode === 'modified') return t.modifiedAt ?? t.createdAt;
+  if (mode === 'created') return t.createdAt;
   return undefined;
 }
 
@@ -58,13 +57,12 @@ type Row =
   | { type: 'header'; name: string | null; count: number; color: string }
   | { type: 'item'; item: AnyItem; index: number };
 
-function buildRows(items: AnyItem[], groups: ItemGroup[] | null | undefined, category: CategoryKind): Row[] {
+function buildRows(items: AnyItem[], groups: ItemGroup[] | null | undefined): Row[] {
   if (!groups) return items.map((item, index) => ({ type: 'item', item, index }));
-  const color = category === 'plugins' ? 'green' : 'magenta';
   const rows: Row[] = [];
   let index = 0;
   for (const g of groups) {
-    rows.push({ type: 'header', name: g.name, count: g.items.length, color });
+    rows.push({ type: 'header', name: g.name, count: g.items.length, color: g.color ?? 'magenta' });
     for (const item of g.items) rows.push({ type: 'item', item, index: index++ });
   }
   return rows;
@@ -73,6 +71,7 @@ function buildRows(items: AnyItem[], groups: ItemGroup[] | null | undefined, cat
 export function ItemPanel({
   items,
   groups,
+  sortMode = 'default',
   selectedIndex,
   active,
   category,
@@ -84,7 +83,10 @@ export function ItemPanel({
   visibleCount,
   height,
 }: Props) {
-  const rows = buildRows(items, groups, category);
+  const rows = buildRows(items, groups);
+  const showTime = sortMode !== 'default';
+  const hooksWithoutTime = showTime && category === 'hooks'
+    && items.some(i => itemTime(i, sortMode) === undefined);
   const selectedRow = Math.max(0, rows.findIndex(r => r.type === 'item' && r.index === selectedIndex));
 
   // Keep selected row centered in the visible window.
@@ -115,8 +117,13 @@ export function ItemPanel({
     >
       {/* Header row: title + search hint */}
       <Box justifyContent="space-between">
-        <Text bold color={active ? 'white' : 'gray'}>
-          {' '}{CATEGORY_LABELS[category]} ({items.length})
+        <Text>
+          <Text bold color={active ? 'white' : 'gray'}>
+            {' '}{CATEGORY_LABELS[category]} ({items.length})
+          </Text>
+          {hooksWithoutTime && (
+            <Text color="gray">  · settings hooks: no time, listed last</Text>
+          )}
         </Text>
         {!searchActive && (
           <Text color="gray"> /search </Text>
@@ -157,7 +164,8 @@ export function ItemPanel({
         const displayName = name.length > 30 ? name.slice(0, 28) + '..' : name;
         const scope = itemScope(item);
         // In grouped mode the header already shows the parent
-        const parent = groups ? undefined : itemParent(item);
+        const parent = groups ? undefined : parentOf(item);
+        const time = showTime ? itemTime(item, sortMode) : undefined;
 
         return (
           <Box key={`${item.id}-${index}`}>
@@ -169,6 +177,11 @@ export function ItemPanel({
             >
               {isSelected ? '▶ ' : '  '}{displayName.padEnd(31)}
             </Text>
+            {showTime && (
+              <Text color={time === undefined ? 'gray' : 'magenta'}>
+                {' '}{(time === undefined ? '—' : formatAge(time)).padStart(4)}
+              </Text>
+            )}
             {scope && <Text> </Text>}
             {scope && <ScopeBadge scope={scope} />}
             {parent && <Text> </Text>}

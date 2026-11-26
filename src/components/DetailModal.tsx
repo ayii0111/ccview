@@ -3,7 +3,8 @@ import { Box, Text, useInput, measureElement, type DOMElement } from 'ink';
 import { useTerminalSize } from '../hooks/useTerminalSize.js';
 import { homedir } from 'os';
 import { execSync } from 'child_process';
-import type { AnyItem, Skill, Agent, Command, Hook, InstalledPlugin, Marketplace, Rule } from '../types.js';
+import type { AnyItem, Skill, Agent, Command, Hook, InstalledPlugin, Marketplace, Rule, TimeInfo } from '../types.js';
+import { formatDateTime, isHook } from '../parent.js';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -19,8 +20,8 @@ function itemPath(item: AnyItem): string | null {
 }
 
 function itemTitle(item: AnyItem): string {
+  if (isHook(item)) return item.name;
   if ('name' in item) return (item as { name: string }).name;
-  if ('event' in item) return `Hook: ${(item as Hook).event}`;
   return item.id;
 }
 
@@ -49,8 +50,12 @@ function Field({ label, value, valueColor }: {
 }) {
   return (
     <Box paddingX={2}>
-      <Text color="gray">{label.padEnd(16)}</Text>
-      <Text color={valueColor ?? 'white'} wrap="truncate-end">{value}</Text>
+      <Box width={16} flexShrink={0}>
+        <Text color="gray">{label}</Text>
+      </Box>
+      <Box flexGrow={1} flexShrink={1} overflow="hidden">
+        <Text color={valueColor ?? 'white'} wrap="truncate-middle">{value}</Text>
+      </Box>
     </Box>
   );
 }
@@ -136,20 +141,54 @@ function CommandBody({ item }: { item: Command }) {
   );
 }
 
-function HookBody({ item }: { item: Hook }) {
+// Long hook commands are collapsed to this many characters until expanded with `e`
+export const HOOK_COMMAND_PREVIEW = 160;
+
+function HookBody({ item, expanded }: { item: Hook; expanded: boolean }) {
+  const long = item.command.length > HOOK_COMMAND_PREVIEW;
+  const shown = long && !expanded ? item.command.slice(0, HOOK_COMMAND_PREVIEW) + ' …' : item.command;
+  const commandTitle = item.hookType === 'command' ? 'Command' : item.hookType;
   return (
     <>
-      <Section title="Details">
+      {item.note && <Description text={item.note} />}
+      <Section title="Source">
+        {item.origin === 'plugin'
+          ? <Field label="plugin"   value={item.pluginSource ?? ''} valueColor="magenta" />
+          : <Field label="installed by" value={item.sourceLabel} valueColor="cyan" />}
+        <Field label="defined in" value={shortPath(item.filePath)} />
+        {item.scriptPath && <Field label="script" value={shortPath(item.scriptPath)} />}
+      </Section>
+      <Section title="Trigger">
         <Field label="event"   value={item.event}              valueColor="red" />
         <Field label="matcher" value={item.matcher || '(any)'} />
+        <Field label="type"    value={item.hookType} />
         <Field label="scope"   value={item.scope}              valueColor={item.scope === 'global' ? 'cyan' : 'yellow'} />
       </Section>
-      <Section title="Command">
+      <Section title={long ? `${commandTitle} (${item.command.length} chars${expanded ? '' : ', e to expand'})` : commandTitle}>
         <Box paddingX={2} marginTop={1}>
-          <Text wrap="wrap" color="white">{item.command}</Text>
+          <Text wrap="wrap" color="gray">{shown}</Text>
         </Box>
       </Section>
     </>
+  );
+}
+
+function TimeSection({ item }: { item: AnyItem }) {
+  const t = item as TimeInfo;
+  if (t.modifiedAt === undefined && t.createdAt === undefined) return null;
+  const sourceLabel: Record<string, string> = {
+    git: 'git first commit', file: 'file creation', install: 'plugin install', ledger: 'first seen',
+  };
+  return (
+    <Section title="Time">
+      {t.modifiedAt !== undefined && <Field label="modified" value={formatDateTime(t.modifiedAt)} />}
+      {t.createdAt !== undefined && (
+        <Field
+          label="created"
+          value={`${formatDateTime(t.createdAt)}${t.createdSource ? `  (${sourceLabel[t.createdSource] ?? t.createdSource})` : ''}`}
+        />
+      )}
+    </Section>
   );
 }
 
@@ -252,7 +291,10 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
   const maxScroll = Math.max(0, (contentHeight ?? 0) - viewportHeight);
   const scrollBy = (delta: number) => setScroll(s => Math.max(0, Math.min(s + delta, maxScroll)));
 
-  useEffect(() => { setScroll(0); }, [item]);
+  const [expanded, setExpanded] = useState(false);
+  const expandable = isHook(item) && item.command.length > HOOK_COMMAND_PREVIEW;
+
+  useEffect(() => { setScroll(0); setExpanded(false); }, [item]);
   useEffect(() => { setScroll(s => Math.min(s, maxScroll)); }, [maxScroll]);
 
   useEffect(() => {
@@ -266,6 +308,7 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
     if ((input === 'o' || input === 'f') && path) {
       try { execSync(`open -R "${path}"`, { stdio: 'ignore' }); } catch { /* ignore */ }
     }
+    if (input === 'e' && expandable) setExpanded(x => !x);
     const page = Math.max(1, viewportHeight - 1);
     if (input === 'j' || key.downArrow) scrollBy(1);
     else if (input === 'k' || key.upArrow) scrollBy(-1);
@@ -309,12 +352,11 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
           {'kind' in item && item.kind === 'skill'   && <SkillBody   item={item as Skill} />}
           {'kind' in item && item.kind === 'agent'   && <AgentBody   item={item as Agent} />}
           {'kind' in item && item.kind === 'command' && <CommandBody item={item as Command} />}
-          {'event' in item && !('kind' in item) && !('pluginCount' in item) && !('wordCount' in item) && (
-            <HookBody item={item as Hook} />
-          )}
+          {isHook(item) && <HookBody item={item} expanded={expanded} />}
           {'marketplace' in item && !('pluginCount' in item) && <PluginBody       item={item as InstalledPlugin} />}
           {'pluginCount' in item                             && <MarketplaceBody  item={item as Marketplace} />}
           {'wordCount' in item                               && <RuleBody         item={item as Rule} />}
+          <TimeSection item={item} />
         </Box>
       </Box>
 
@@ -329,6 +371,11 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
         {path && (
           <Box borderStyle="single" borderColor="gray" paddingX={2}>
             <Text><Text color="yellow" bold>o</Text><Text color="gray"> show in Finder</Text></Text>
+          </Box>
+        )}
+        {expandable && (
+          <Box borderStyle="single" borderColor="gray" paddingX={2}>
+            <Text><Text color="yellow" bold>e</Text><Text color="gray"> {expanded ? 'collapse' : 'expand'}</Text></Text>
           </Box>
         )}
         {maxScroll > 0 && (

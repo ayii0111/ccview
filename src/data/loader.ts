@@ -6,6 +6,7 @@ import { loadHooks } from './hooks.js';
 import { loadPlugins } from './plugins.js';
 import { loadMarketplaces } from './marketplaces.js';
 import { loadRules } from './rules.js';
+import { applyTimes } from './times.js';
 
 export async function loadAll(projectRoot?: string): Promise<AppData> {
   // Load plugins first — they provide install paths for other loaders
@@ -15,10 +16,12 @@ export async function loadAll(projectRoot?: string): Promise<AppData> {
     Promise.resolve(loadSkills(installPaths, projectRoot)),
     Promise.resolve(loadAgents(installPaths, projectRoot)),
     Promise.resolve(loadCommands(installPaths, projectRoot)),
-    Promise.resolve(loadHooks(projectRoot)),
+    Promise.resolve(loadHooks(installPaths, projectRoot)),
     Promise.resolve(loadMarketplaces()),
     Promise.resolve(loadRules(projectRoot)),
   ]);
 
-  return { skills, agents, commands, hooks, plugins, marketplaces, rules, projectRoot };
+  const data: AppData = { skills, agents, commands, hooks, plugins, marketplaces, rules, projectRoot };
+  applyTimes(data);
+  return data;
 }

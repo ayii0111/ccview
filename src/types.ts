@@ -9,7 +9,17 @@ export type CategoryKind =
   | 'marketplaces'
   | 'rules';
 
-export interface BaseItem {
+/** Timestamps (ms since epoch), filled in by data/times.ts after loading. */
+export interface TimeInfo {
+  /** Last modification time (falls back to createdAt when unknown) */
+  modifiedAt?: number;
+  /** Creation time: earliest known (git first-add, file birth, install, first-seen ledger) */
+  createdAt?: number;
+  /** Where createdAt came from: git | file | install | ledger */
+  createdSource?: string;
+}
+
+export interface BaseItem extends TimeInfo {
   id: string;
   name: string;
   description: string;
@@ -34,15 +44,33 @@ export interface Command extends BaseItem {
   body: string;
 }
 
-export interface Hook {
+export interface Hook extends TimeInfo {
   id: string;
+  /** Display name: event (+ matcher when specific) */
+  name: string;
+  /** Searchable summary (source label + note) */
+  description: string;
   event: string;
   matcher: string;
+  /** command text, or prompt text for prompt hooks */
   command: string;
+  hookType: string;
   scope: Scope;
+  /** Where it is defined: a settings file, or a plugin's hooks config */
+  origin: 'settings' | 'plugin';
+  /** settings.json / settings.local.json / hooks.json path */
+  filePath: string;
+  /** Plugin name for plugin hooks */
+  pluginSource?: string;
+  /** Who installed it / what it runs: plugin name, "Orca", script file name, or command name */
+  sourceLabel: string;
+  /** Human-readable note for known sources */
+  note?: string;
+  /** Resolved path of the script the command runs, if detectable */
+  scriptPath?: string;
 }
 
-export interface InstalledPlugin {
+export interface InstalledPlugin extends TimeInfo {
   id: string;
   name: string;
   marketplace: string;
@@ -60,7 +88,7 @@ export interface InstalledPlugin {
   commandCount: number;
 }
 
-export interface Marketplace {
+export interface Marketplace extends TimeInfo {
   id: string;
   name: string;
   description?: string;
@@ -73,7 +101,7 @@ export interface Marketplace {
   owner?: { name: string; email?: string };
 }
 
-export interface Rule {
+export interface Rule extends TimeInfo {
   id: string;
   scope: Scope;
   filePath: string;
@@ -102,11 +130,14 @@ export interface AppData {
 }
 
 export type ScopeFilter = 'all' | 'global' | 'project';
+export type SortMode = 'default' | 'modified' | 'created';
 export type ActivePanel = 'categories' | 'items';
 
 /** A parent-space group: plugin (for skills/agents/commands) or marketplace (for plugins). */
 export interface ItemGroup {
   /** null = items with no parent (standalone) */
   name: string | null;
+  /** Header color (plugin / marketplace / settings source) */
+  color?: string;
   items: AnyItem[];
 }

@@ -25,6 +25,7 @@ export function CategoryPanel({ categories, selectedIndex, active, height }: Pro
     <Box
       flexDirection="column"
       width={22}
+      flexShrink={0}
       height={height}
       borderStyle="single"
       borderColor={active ? 'white' : 'gray'}

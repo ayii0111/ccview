@@ -38,11 +38,13 @@ export function StatusBar({ searchActive, modalOpen }: Props) {
 
   return (
     <Box paddingX={1} gap={3}>
-      <Key k="Tab" label="switch panel" />
-      <Key k="j/k" label="navigate" />
+      <Key k="Tab" label="panel" />
+      <Key k="j/k" label="move" />
       <Key k="/" label="search" />
       <Key k="g" label="scope" />
-      <Key k="s" label="group by space" />
+      <Key k="s" label="group" />
+      <Key k="t" label="by modified" />
+      <Key k="T" label="by created" />
       <Key k="↵" label="detail" />
       <Key k="q" label="quit" />
     </Box>

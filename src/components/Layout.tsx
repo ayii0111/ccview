@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Text } from 'ink';
-import type { AnyItem, Category, CategoryKind, ItemGroup, ScopeFilter } from '../types.js';
+import type { AnyItem, Category, CategoryKind, ItemGroup, ScopeFilter, SortMode } from '../types.js';
 import { CategoryPanel } from './CategoryPanel.js';
 import { ItemPanel } from './ItemPanel.js';
 import { StatusBar } from './StatusBar.js';
@@ -12,6 +12,7 @@ interface Props {
   items: AnyItem[];
   groups: ItemGroup[] | null;
   groupMode: boolean;
+  sortMode: SortMode;
   selectedItemIndex: number;
   activePanel: 'categories' | 'items';
   category: CategoryKind;
@@ -30,6 +31,7 @@ export function Layout({
   items,
   groups,
   groupMode,
+  sortMode,
   selectedItemIndex,
   activePanel,
   category,
@@ -63,7 +65,8 @@ export function Layout({
         <Text color="gray">Claude Code Browser  </Text>
         {projectName && <Text color="gray">· {projectName}  </Text>}
         <Text color={scopeFilter === 'all' ? 'gray' : 'yellow'}>scope: {scopeLabel}  </Text>
-        {groupMode && <Text color="green">group: space</Text>}
+        {groupMode && <Text color="green">group: space  </Text>}
+        {sortMode !== 'default' && <Text color="magenta">sort: {sortMode} time</Text>}
       </Box>
 
       {/* Main panels */}
@@ -77,6 +80,7 @@ export function Layout({
         <ItemPanel
           items={items}
           groups={groups}
+          sortMode={sortMode}
           selectedIndex={selectedItemIndex}
           active={activePanel === 'items'}
           category={category}

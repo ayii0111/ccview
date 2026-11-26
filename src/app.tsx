@@ -8,7 +8,10 @@ import type {
   ScopeFilter,
   ActivePanel,
   ItemGroup,
+  SortMode,
+  TimeInfo,
 } from './types.js';
+import { parentOf } from './parent.js';
 import { Layout } from './components/Layout.js';
 import { DetailModal } from './components/DetailModal.js';
 import { useMouseScroll } from './hooks/useMouseScroll.js';
@@ -63,30 +66,51 @@ function filterByQuery(items: AnyItem[], query: string): { items: AnyItem[]; ran
   return { items: matched, rank };
 }
 
-const GROUPABLE: CategoryKind[] = ['skills', 'agents', 'commands', 'plugins'];
+const GROUPABLE: CategoryKind[] = ['skills', 'agents', 'commands', 'hooks', 'plugins'];
 
-// Parent space: plugin for skills/agents/commands, marketplace for plugins.
-function parentOf(item: AnyItem): string | null {
-  if ('pluginSource' in item) return (item as { pluginSource?: string }).pluginSource ?? null;
-  if ('marketplace' in item && !('pluginCount' in item)) return (item as { marketplace: string }).marketplace || null;
-  return null;
+/** Time used by a sort mode: modified falls back to created; created only uses created. */
+function timeOf(item: AnyItem, mode: SortMode): number | undefined {
+  const t = item as TimeInfo;
+  if (mode === 'modified') return t.modifiedAt ?? t.createdAt;
+  if (mode === 'created') return t.createdAt;
+  return undefined;
 }
 
-// Item order is kept within a group (already rank-sorted when searching).
-// With a search rank: groups ordered by their best-ranked item; ties fall back to the default.
-// Default: standalone (no parent) first, then alphabetically.
-function groupByParent(items: AnyItem[], rank: Map<AnyItem, number> | null): ItemGroup[] {
-  const map = new Map<string | null, AnyItem[]>();
+/**
+ * Sorts by search rank (if searching), then by time (newest first, items without a
+ * time last). Stable, so ties keep the loader order.
+ */
+function sortItems(items: AnyItem[], rank: Map<AnyItem, number> | null, mode: SortMode): AnyItem[] {
+  if (mode === 'default') return items; // already rank-sorted by filterByQuery
+  return [...items].sort((a, b) => {
+    const byRank = rank ? rank.get(a)! - rank.get(b)! : 0;
+    if (byRank) return byRank;
+    const ta = timeOf(a, mode), tb = timeOf(b, mode);
+    if (ta === undefined || tb === undefined) return ta === undefined ? (tb === undefined ? 0 : 1) : -1;
+    return tb - ta;
+  });
+}
+
+// Groups keep their items' (already sorted) order. Group order:
+// settings-file hooks last → best search rank → newest item (time sort) →
+// standalone first → alphabetical.
+function groupByParent(items: AnyItem[], rank: Map<AnyItem, number> | null, mode: SortMode): ItemGroup[] {
+  const map = new Map<string | null, { color?: string; bucket: number; items: AnyItem[] }>();
   for (const item of items) {
-    const key = parentOf(item);
-    if (!map.has(key)) map.set(key, []);
-    map.get(key)!.push(item);
+    const parent = parentOf(item);
+    const key = parent?.name ?? null;
+    if (!map.has(key)) map.set(key, { color: parent?.color, bucket: parent?.rank ?? 0, items: [] });
+    map.get(key)!.items.push(item);
   }
-  const best = (g: AnyItem[]) => (rank ? Math.min(...g.map(i => rank.get(i) ?? Infinity)) : 0);
+  const bestRank = (g: AnyItem[]) => (rank ? Math.min(...g.map(i => rank.get(i) ?? Infinity)) : 0);
+  const newest = (g: AnyItem[]) => Math.max(...g.map(i => timeOf(i, mode) ?? -Infinity));
   return [...map.entries()]
     .sort(([a, ga], [b, gb]) =>
-      best(ga) - best(gb) || (a === null ? -1 : b === null ? 1 : a.localeCompare(b)))
-    .map(([name, items]) => ({ name, items }));
+      ga.bucket - gb.bucket
+      || bestRank(ga.items) - bestRank(gb.items)
+      || (mode !== 'default' ? (newest(gb.items) - newest(ga.items)) || 0 : 0)
+      || (a === null ? -1 : b === null ? 1 : a.localeCompare(b)))
+    .map(([name, g]) => ({ name, color: g.color, items: g.items }));
 }
 
 interface Props {
@@ -111,20 +135,22 @@ export default function App({ data }: Props) {
   );
 
   const [groupMode, setGroupMode] = useState(false);
+  const [sortMode, setSortMode] = useState<SortMode>('default');
   const grouped = groupMode && GROUPABLE.includes(selectedCategory);
 
   const { filteredItems, groups } = useMemo(() => {
-    const { items, rank } = filterByQuery(filterByScope(allItems, scopeFilter), searchQuery);
+    const { items: matched, rank } = filterByQuery(filterByScope(allItems, scopeFilter), searchQuery);
+    const items = sortItems(matched, rank, sortMode);
     if (!grouped) return { filteredItems: items, groups: null };
-    const groups = groupByParent(items, rank);
+    const groups = groupByParent(items, rank, sortMode);
     // Selection indexes follow the grouped display order
     return { filteredItems: groups.flatMap(g => g.items), groups };
-  }, [allItems, scopeFilter, searchQuery, grouped]);
+  }, [allItems, scopeFilter, searchQuery, grouped, sortMode]);
 
-  // Reset item selection when category, filter or grouping changes
+  // Reset item selection when category, filter, grouping or sorting changes
   useEffect(() => {
     setSelectedItemIndex(0);
-  }, [selectedCategory, scopeFilter, searchQuery, grouped]);
+  }, [selectedCategory, scopeFilter, searchQuery, grouped, sortMode]);
 
   const categories: Category[] = CATEGORY_ORDER.map(kind => ({
     kind,
@@ -191,6 +217,13 @@ export default function App({ data }: Props) {
       return;
     }
 
+    // t: modified time (falls back to created), T: created time; same key again = default
+    if (input === 't' || input === 'T') {
+      const mode: SortMode = input === 't' ? 'modified' : 'created';
+      setSortMode(m => (m === mode ? 'default' : mode));
+      return;
+    }
+
     if (input === '/') {
       setSearchActive(true);
       setActivePanel('items');
@@ -236,6 +269,7 @@ export default function App({ data }: Props) {
       items={filteredItems}
       groups={groups}
       groupMode={groupMode}
+      sortMode={sortMode}
       selectedItemIndex={selectedItemIndex}
       activePanel={activePanel}
       category={selectedCategory}

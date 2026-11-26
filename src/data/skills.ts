@@ -43,7 +43,7 @@ function loadSkillsFromDir(dir: string, scope: 'global' | 'project', pluginSourc
   return items;
 }
 
-export function loadSkills(pluginInstallPaths: string[], projectRoot?: string): Skill[] {
+export function loadSkills(pluginInstallPaths: { path: string; name: string }[], projectRoot?: string): Skill[] {
   const globalDir = join(homedir(), '.claude', 'skills');
   const results: Skill[] = [];
 
