@@ -34,16 +34,33 @@ function filterByScope(items: AnyItem[], scope: ScopeFilter): AnyItem[] {
   return items.filter(item => 'scope' in item && (item as { scope: string }).scope === scope);
 }
 
-function filterByQuery(items: AnyItem[], query: string): AnyItem[] {
-  if (!query) return items;
+// Match rank: position of the query in the name (earlier = better);
+// description-only matches rank after every name match. -1 = no match.
+const DESC_RANK_BASE = 10_000;
+
+function matchRank(item: AnyItem, q: string): number {
+  const name = 'name' in item ? (item as { name: string }).name : item.id;
+  const nameIdx = name.toLowerCase().indexOf(q);
+  if (nameIdx !== -1) return nameIdx;
+  const desc = typeof (item as { description?: string }).description === 'string'
+    ? (item as { description: string }).description
+    : '';
+  const descIdx = desc.toLowerCase().indexOf(q);
+  return descIdx === -1 ? -1 : DESC_RANK_BASE + descIdx;
+}
+
+/** Filters by query and sorts by match rank (stable). Returns ranks for grouping. */
+function filterByQuery(items: AnyItem[], query: string): { items: AnyItem[]; rank: Map<AnyItem, number> | null } {
+  if (!query) return { items, rank: null };
   const q = query.toLowerCase();
-  return items.filter(item => {
-    const name = 'name' in item ? (item as { name: string }).name : item.id;
-    const desc = typeof (item as { description?: string }).description === 'string'
-      ? (item as { description: string }).description
-      : '';
-    return name.toLowerCase().includes(q) || desc.toLowerCase().includes(q);
-  });
+  const rank = new Map<AnyItem, number>();
+  for (const item of items) {
+    const r = matchRank(item, q);
+    if (r !== -1) rank.set(item, r);
+  }
+  const matched = items.filter(item => rank.has(item));
+  matched.sort((a, b) => rank.get(a)! - rank.get(b)!);
+  return { items: matched, rank };
 }
 
 const GROUPABLE: CategoryKind[] = ['skills', 'agents', 'commands', 'plugins'];
@@ -55,16 +72,20 @@ function parentOf(item: AnyItem): string | null {
   return null;
 }
 
-// Standalone (no parent) group first, then groups alphabetically; item order kept within a group.
-function groupByParent(items: AnyItem[]): ItemGroup[] {
+// Item order is kept within a group (already rank-sorted when searching).
+// With a search rank: groups ordered by their best-ranked item; ties fall back to the default.
+// Default: standalone (no parent) first, then alphabetically.
+function groupByParent(items: AnyItem[], rank: Map<AnyItem, number> | null): ItemGroup[] {
   const map = new Map<string | null, AnyItem[]>();
   for (const item of items) {
     const key = parentOf(item);
     if (!map.has(key)) map.set(key, []);
     map.get(key)!.push(item);
   }
+  const best = (g: AnyItem[]) => (rank ? Math.min(...g.map(i => rank.get(i) ?? Infinity)) : 0);
   return [...map.entries()]
-    .sort(([a], [b]) => (a === null ? -1 : b === null ? 1 : a.localeCompare(b)))
+    .sort(([a, ga], [b, gb]) =>
+      best(ga) - best(gb) || (a === null ? -1 : b === null ? 1 : a.localeCompare(b)))
     .map(([name, items]) => ({ name, items }));
 }
 
@@ -93,9 +114,9 @@ export default function App({ data }: Props) {
   const grouped = groupMode && GROUPABLE.includes(selectedCategory);
 
   const { filteredItems, groups } = useMemo(() => {
-    const items = filterByQuery(filterByScope(allItems, scopeFilter), searchQuery);
+    const { items, rank } = filterByQuery(filterByScope(allItems, scopeFilter), searchQuery);
     if (!grouped) return { filteredItems: items, groups: null };
-    const groups = groupByParent(items);
+    const groups = groupByParent(items, rank);
     // Selection indexes follow the grouped display order
     return { filteredItems: groups.flatMap(g => g.items), groups };
   }, [allItems, scopeFilter, searchQuery, grouped]);
