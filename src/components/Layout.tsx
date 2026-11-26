@@ -39,8 +39,11 @@ export function Layout({
 }: Props) {
   const { cols, rows } = useTerminalSize();
 
-  // Layout heights: header(1) + panels + statusbar(1)
-  const panelHeight = Math.max(12, rows - 2);
+  // Layout heights: header(1) + panels + statusbar(1), kept 1 row below terminal height.
+  // If output height >= rows, Ink switches to a clear-terminal render path that bypasses
+  // log-update's diff state; switching back to the (shorter) modal then mis-erases lines
+  // and re-opening the same modal is skipped as "unchanged output".
+  const panelHeight = Math.max(12, rows - 3);
   // Rows consumed by fixed panel chrome:
   //   borders(2) + title(1) + spacer-or-search(1) + scroll-indicator(1) = 5
   const visibleCount = Math.max(4, panelHeight - 5);
