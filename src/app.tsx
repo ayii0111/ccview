@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useInput } from 'ink';
 import type {
   AppData,
@@ -57,6 +57,7 @@ export default function App({ data }: Props) {
   const [searchQuery, setSearchQuery] = useState('');
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('all');
   const [modalItem, setModalItem] = useState<AnyItem | null>(null);
+  const modalScrollRef = useRef<((delta: number) => void) | null>(null);
 
   const selectedCategory = CATEGORY_ORDER[selectedCategoryIndex];
 
@@ -85,8 +86,11 @@ export default function App({ data }: Props) {
 
   // Mouse/trackpad scroll — always scrolls the items panel
   useMouseScroll((direction) => {
-    if (modalItem) return;
     const delta = direction === 'down' ? 1 : -1;
+    if (modalItem) {
+      modalScrollRef.current?.(delta);
+      return;
+    }
     setSelectedItemIndex(i =>
       Math.max(0, Math.min(i + delta, filteredItems.length - 1))
     );
@@ -156,6 +160,7 @@ export default function App({ data }: Props) {
       <DetailModal
         item={modalItem}
         onClose={() => setModalItem(null)}
+        scrollRef={modalScrollRef}
       />
     );
   }

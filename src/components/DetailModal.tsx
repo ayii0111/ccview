@@ -1,5 +1,5 @@
-import React from 'react';
-import { Box, Text, useInput } from 'ink';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import { Box, Text, useInput, measureElement, type DOMElement } from 'ink';
 import { useTerminalSize } from '../hooks/useTerminalSize.js';
 import { homedir } from 'os';
 import { execSync } from 'child_process';
@@ -76,11 +76,11 @@ function Description({ text }: { text: string }) {
   );
 }
 
-// A divider that fills the modal width by overflowing and clipping.
-function Divider() {
+// A divider that fills the given inner width exactly (one row, no wrapping).
+function Divider({ width }: { width: number }) {
   return (
     <Box paddingX={2} overflow="hidden">
-      <Text color="gray">{'─'.repeat(200)}</Text>
+      <Text color="gray">{'─'.repeat(Math.max(1, width))}</Text>
     </Box>
   );
 }
@@ -214,13 +214,19 @@ function RuleBody({ item }: { item: Rule }) {
 
 // ─── Modal ────────────────────────────────────────────────────────────────────
 
+// Rows used by the modal's fixed chrome (everything except the scrollable body):
+//   border(2) + paddingY(2) + title badge(3) + top divider(2) + bottom divider(2) + actions(4)
+const CHROME_ROWS = 15;
+
 interface Props {
   item: AnyItem;
   onClose: () => void;
+  /** App's mouse-scroll handler calls this while the modal is open. */
+  scrollRef?: React.MutableRefObject<((delta: number) => void) | null>;
 }
 
-export function DetailModal({ item, onClose }: Props) {
-  const { cols } = useTerminalSize();
+export function DetailModal({ item, onClose, scrollRef }: Props) {
+  const { cols, rows } = useTerminalSize();
   const path = itemPath(item);
   const { label: typeLabel, color: typeColor } = kindLabel(item);
   const title = itemTitle(item);
@@ -229,11 +235,44 @@ export function DetailModal({ item, onClose }: Props) {
   // Cap at 88 cols; always leave at least 2 chars margin on each side
   const modalWidth = Math.min(cols, 88);
 
+  // Keep total modal height below terminal rows (Ink renders from the bottom otherwise),
+  // and scroll the body inside a fixed viewport.
+  const maxViewport = Math.max(3, rows - 1 - CHROME_ROWS);
+  const contentRef = useRef<DOMElement>(null);
+  const [contentHeight, setContentHeight] = useState<number | null>(null);
+  const [scroll, setScroll] = useState(0);
+
+  useLayoutEffect(() => {
+    if (!contentRef.current) return;
+    const { height } = measureElement(contentRef.current);
+    if (height !== contentHeight) setContentHeight(height);
+  });
+
+  const viewportHeight = contentHeight === null ? maxViewport : Math.min(contentHeight, maxViewport);
+  const maxScroll = Math.max(0, (contentHeight ?? 0) - viewportHeight);
+  const scrollBy = (delta: number) => setScroll(s => Math.max(0, Math.min(s + delta, maxScroll)));
+
+  useEffect(() => { setScroll(0); }, [item]);
+  useEffect(() => { setScroll(s => Math.min(s, maxScroll)); }, [maxScroll]);
+
+  useEffect(() => {
+    if (!scrollRef) return;
+    scrollRef.current = scrollBy;
+    return () => { scrollRef.current = null; };
+  });
+
   useInput((input, key) => {
     if (key.escape || input === 'q') onClose();
     if ((input === 'o' || input === 'f') && path) {
       try { execSync(`open -R "${path}"`, { stdio: 'ignore' }); } catch { /* ignore */ }
     }
+    const page = Math.max(1, viewportHeight - 1);
+    if (input === 'j' || key.downArrow) scrollBy(1);
+    else if (input === 'k' || key.upArrow) scrollBy(-1);
+    else if (input === ' ' || input === 'd' || key.pageDown) scrollBy(page);
+    else if (input === 'u' || key.pageUp) scrollBy(-page);
+    else if (input === 'g') setScroll(0);
+    else if (input === 'G') setScroll(maxScroll);
   });
 
   return (
@@ -244,6 +283,7 @@ export function DetailModal({ item, onClose }: Props) {
       width={modalWidth}
       overflow="hidden"
       paddingY={1}
+      flexShrink={0}
     >
       {/* ── Title bar ── */}
       <Box paddingX={2} gap={2} overflow="hidden">
@@ -260,23 +300,27 @@ export function DetailModal({ item, onClose }: Props) {
 
       {/* ── Divider ── */}
       <Box marginTop={1}>
-        <Divider />
+        <Divider width={modalWidth - 6} />
       </Box>
 
-      {/* ── Body ── */}
-      {'kind' in item && item.kind === 'skill'   && <SkillBody   item={item as Skill} />}
-      {'kind' in item && item.kind === 'agent'   && <AgentBody   item={item as Agent} />}
-      {'kind' in item && item.kind === 'command' && <CommandBody item={item as Command} />}
-      {'event' in item && !('kind' in item) && !('pluginCount' in item) && !('wordCount' in item) && (
-        <HookBody item={item as Hook} />
-      )}
-      {'marketplace' in item && !('pluginCount' in item) && <PluginBody       item={item as InstalledPlugin} />}
-      {'pluginCount' in item                             && <MarketplaceBody  item={item as Marketplace} />}
-      {'wordCount' in item                               && <RuleBody         item={item as Rule} />}
+      {/* ── Body (scrollable viewport) ── */}
+      <Box height={viewportHeight} flexShrink={0} overflow="hidden" flexDirection="column">
+        <Box ref={contentRef} flexDirection="column" flexShrink={0} marginTop={-scroll}>
+          {'kind' in item && item.kind === 'skill'   && <SkillBody   item={item as Skill} />}
+          {'kind' in item && item.kind === 'agent'   && <AgentBody   item={item as Agent} />}
+          {'kind' in item && item.kind === 'command' && <CommandBody item={item as Command} />}
+          {'event' in item && !('kind' in item) && !('pluginCount' in item) && !('wordCount' in item) && (
+            <HookBody item={item as Hook} />
+          )}
+          {'marketplace' in item && !('pluginCount' in item) && <PluginBody       item={item as InstalledPlugin} />}
+          {'pluginCount' in item                             && <MarketplaceBody  item={item as Marketplace} />}
+          {'wordCount' in item                               && <RuleBody         item={item as Rule} />}
+        </Box>
+      </Box>
 
       {/* ── Actions ── */}
       <Box marginTop={1}>
-        <Divider />
+        <Divider width={modalWidth - 6} />
       </Box>
       <Box paddingX={2} marginTop={1} gap={3}>
         <Box borderStyle="single" borderColor="gray" paddingX={2}>
@@ -285,6 +329,13 @@ export function DetailModal({ item, onClose }: Props) {
         {path && (
           <Box borderStyle="single" borderColor="gray" paddingX={2}>
             <Text><Text color="yellow" bold>o</Text><Text color="gray"> show in Finder</Text></Text>
+          </Box>
+        )}
+        {maxScroll > 0 && (
+          <Box alignItems="center">
+            <Text color="gray">
+              <Text color="yellow" bold>j/k</Text> scroll {Math.round((scroll / maxScroll) * 100)}%
+            </Text>
           </Box>
         )}
       </Box>

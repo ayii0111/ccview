@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 type ScrollCallback = (direction: 'up' | 'down') => void;
 
@@ -8,7 +8,12 @@ type ScrollCallback = (direction: 'up' | 'down') => void;
  * Uses SGR extended mouse mode (\x1b[?1006h) with any-event tracking (\x1b[?1003h).
  * Cleans up and restores normal mode on unmount.
  */
-export function useMouseScroll(onScroll: ScrollCallback) {
+export function useMouseScroll(callback: ScrollCallback) {
+  // Always call the latest callback (the listener below is registered once).
+  const callbackRef = useRef(callback);
+  callbackRef.current = callback;
+  const onScroll: ScrollCallback = (direction) => callbackRef.current(direction);
+
   useEffect(() => {
     // Enable mouse tracking: any-event mode + SGR extended coordinates
     process.stdout.write('\x1b[?1003h\x1b[?1006h');
