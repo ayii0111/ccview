@@ -103,3 +103,10 @@ export interface AppData {
 
 export type ScopeFilter = 'all' | 'global' | 'project';
 export type ActivePanel = 'categories' | 'items';
+
+/** A parent-space group: plugin (for skills/agents/commands) or marketplace (for plugins). */
+export interface ItemGroup {
+  /** null = items with no parent (standalone) */
+  name: string | null;
+  items: AnyItem[];
+}

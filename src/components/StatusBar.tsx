@@ -42,6 +42,7 @@ export function StatusBar({ searchActive, modalOpen }: Props) {
       <Key k="j/k" label="navigate" />
       <Key k="/" label="search" />
       <Key k="g" label="scope" />
+      <Key k="s" label="group by space" />
       <Key k="↵" label="detail" />
       <Key k="q" label="quit" />
     </Box>

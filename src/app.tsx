@@ -7,6 +7,7 @@ import type {
   CategoryKind,
   ScopeFilter,
   ActivePanel,
+  ItemGroup,
 } from './types.js';
 import { Layout } from './components/Layout.js';
 import { DetailModal } from './components/DetailModal.js';
@@ -45,6 +46,28 @@ function filterByQuery(items: AnyItem[], query: string): AnyItem[] {
   });
 }
 
+const GROUPABLE: CategoryKind[] = ['skills', 'agents', 'commands', 'plugins'];
+
+// Parent space: plugin for skills/agents/commands, marketplace for plugins.
+function parentOf(item: AnyItem): string | null {
+  if ('pluginSource' in item) return (item as { pluginSource?: string }).pluginSource ?? null;
+  if ('marketplace' in item && !('pluginCount' in item)) return (item as { marketplace: string }).marketplace || null;
+  return null;
+}
+
+// Standalone (no parent) group first, then groups alphabetically; item order kept within a group.
+function groupByParent(items: AnyItem[]): ItemGroup[] {
+  const map = new Map<string | null, AnyItem[]>();
+  for (const item of items) {
+    const key = parentOf(item);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key)!.push(item);
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => (a === null ? -1 : b === null ? 1 : a.localeCompare(b)))
+    .map(([name, items]) => ({ name, items }));
+}
+
 interface Props {
   data: AppData;
 }
@@ -66,15 +89,21 @@ export default function App({ data }: Props) {
     [data, selectedCategory]
   );
 
-  const filteredItems = useMemo(() => {
-    const scoped = filterByScope(allItems, scopeFilter);
-    return filterByQuery(scoped, searchQuery);
-  }, [allItems, scopeFilter, searchQuery]);
+  const [groupMode, setGroupMode] = useState(false);
+  const grouped = groupMode && GROUPABLE.includes(selectedCategory);
 
-  // Reset item selection when category or filter changes
+  const { filteredItems, groups } = useMemo(() => {
+    const items = filterByQuery(filterByScope(allItems, scopeFilter), searchQuery);
+    if (!grouped) return { filteredItems: items, groups: null };
+    const groups = groupByParent(items);
+    // Selection indexes follow the grouped display order
+    return { filteredItems: groups.flatMap(g => g.items), groups };
+  }, [allItems, scopeFilter, searchQuery, grouped]);
+
+  // Reset item selection when category, filter or grouping changes
   useEffect(() => {
     setSelectedItemIndex(0);
-  }, [selectedCategory, scopeFilter, searchQuery]);
+  }, [selectedCategory, scopeFilter, searchQuery, grouped]);
 
   const categories: Category[] = CATEGORY_ORDER.map(kind => ({
     kind,
@@ -136,6 +165,11 @@ export default function App({ data }: Props) {
       return;
     }
 
+    if (input === 's') {
+      setGroupMode(m => !m);
+      return;
+    }
+
     if (input === '/') {
       setSearchActive(true);
       setActivePanel('items');
@@ -176,6 +210,8 @@ export default function App({ data }: Props) {
       categories={categories}
       selectedCategoryIndex={selectedCategoryIndex}
       items={filteredItems}
+      groups={groups}
+      groupMode={groupMode}
       selectedItemIndex={selectedItemIndex}
       activePanel={activePanel}
       category={selectedCategory}
