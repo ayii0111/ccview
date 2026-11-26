@@ -29,8 +29,16 @@ function itemScope(item: AnyItem): 'global' | 'project' | null {
   return null;
 }
 
-function itemPlugin(item: AnyItem): string | undefined {
-  if ('pluginSource' in item) return (item as { pluginSource?: string }).pluginSource;
+// Parent container badge: plugin for skills/agents/commands, marketplace for plugins.
+function itemParent(item: AnyItem): { name: string; color: string } | undefined {
+  if ('pluginSource' in item) {
+    const name = (item as { pluginSource?: string }).pluginSource;
+    return name ? { name, color: 'magenta' } : undefined;
+  }
+  if ('marketplace' in item && !('pluginCount' in item)) {
+    const name = (item as { marketplace?: string }).marketplace;
+    return name ? { name, color: 'green' } : undefined;
+  }
   return undefined;
 }
 
@@ -110,7 +118,7 @@ export function ItemPanel({
         const name = itemName(item);
         const displayName = name.length > 30 ? name.slice(0, 28) + '..' : name;
         const scope = itemScope(item);
-        const plugin = itemPlugin(item);
+        const parent = itemParent(item);
 
         return (
           <Box key={`${item.id}-${realIdx}`}>
@@ -123,8 +131,8 @@ export function ItemPanel({
             </Text>
             {scope && <Text> </Text>}
             {scope && <ScopeBadge scope={scope} />}
-            {plugin && <Text> </Text>}
-            {plugin && <PluginBadge name={plugin} />}
+            {parent && <Text> </Text>}
+            {parent && <PluginBadge name={parent.name} color={parent.color} />}
           </Box>
         );
       })}
