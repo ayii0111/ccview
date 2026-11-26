@@ -115,13 +115,19 @@ export default function App({ data }: Props) {
       process.exit(0);
     }
 
-    if (key.tab || key.rightArrow) {
+    // Tab toggles; arrows move without wrapping around
+    if (key.tab) {
       setActivePanel(p => p === 'categories' ? 'items' : 'categories');
       return;
     }
 
+    if (key.rightArrow) {
+      setActivePanel('items');
+      return;
+    }
+
     if (key.leftArrow) {
-      setActivePanel(p => p === 'items' ? 'categories' : 'items');
+      setActivePanel('categories');
       return;
     }
 
