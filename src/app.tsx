@@ -197,19 +197,22 @@ export default function App({ data }: Props) {
       return;
     }
 
+    // Up/down wrap around at both ends (mouse wheel still stops at the ends)
+    const wrap = (i: number, n: number) => (n === 0 ? 0 : (i + n) % n);
+
     if (activePanel === 'categories') {
       if (input === 'j' || key.downArrow) {
-        setSelectedCategoryIndex(i => Math.min(i + 1, CATEGORY_ORDER.length - 1));
+        setSelectedCategoryIndex(i => wrap(i + 1, CATEGORY_ORDER.length));
       } else if (input === 'k' || key.upArrow) {
-        setSelectedCategoryIndex(i => Math.max(i - 1, 0));
+        setSelectedCategoryIndex(i => wrap(i - 1, CATEGORY_ORDER.length));
       } else if (key.return) {
         setActivePanel('items');
       }
     } else {
       if (input === 'j' || key.downArrow) {
-        setSelectedItemIndex(i => Math.min(i + 1, filteredItems.length - 1));
+        setSelectedItemIndex(i => wrap(i + 1, filteredItems.length));
       } else if (input === 'k' || key.upArrow) {
-        setSelectedItemIndex(i => Math.max(i - 1, 0));
+        setSelectedItemIndex(i => wrap(i - 1, filteredItems.length));
       } else if (key.return && selectedItem) {
         setModalItem(selectedItem);
       }
