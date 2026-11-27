@@ -10,9 +10,11 @@ interface Props {
 
 function Key({ k, label }: { k: string; label: string }) {
   return (
-    <Text color="gray">
-      <Text color="blue" bold>{k}</Text>:{label}
-    </Text>
+    <Box flexShrink={0}>
+      <Text color="gray" wrap="truncate">
+        <Text color="blue" bold>{k}</Text>:{label}
+      </Text>
+    </Box>
   );
 }
 
@@ -43,7 +45,7 @@ export function StatusBar({ searchActive, modalOpen }: Props) {
       <Key k="/" label="search" />
       <Key k="g" label="scope" />
       <Key k="s" label="group" />
-      <Key k="t/T" label="sort modified/created" />
+      <Key k="t/T" label="sort by time" />
       <Key k="↵/→/l" label="detail" />
       <Key k="q" label="quit" />
     </Box>
