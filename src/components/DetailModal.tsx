@@ -7,6 +7,62 @@ import { mouse } from '../mouse-stdin.js';
 import { absoluteRect } from '../clickable.js';
 import type { AnyItem, Skill, Agent, Command, Hook, InstalledPlugin, Marketplace, Rule, TimeInfo } from '../types.js';
 import { formatDateTime, isHook } from '../parent.js';
+import { dirname, join } from 'path';
+import { readdirSync } from 'fs';
+
+function isSkill(item: AnyItem): item is Skill {
+  return 'kind' in item && item.kind === 'skill';
+}
+
+// ─── File tree ────────────────────────────────────────────────────────────────
+
+const TREE_IGNORE = new Set(['.git', 'node_modules', '.DS_Store', '__pycache__']);
+const TREE_MAX_LINES = 300;
+
+/** `tree`-style lines for a directory (dirs first, then files, alphabetical). */
+function buildTree(dir: string): { lines: { prefix: string; name: string; isDir: boolean }[]; truncated: boolean } {
+  const lines: { prefix: string; name: string; isDir: boolean }[] = [];
+  let truncated = false;
+  const walk = (d: string, prefix: string) => {
+    let entries;
+    try { entries = readdirSync(d, { withFileTypes: true }); } catch { return; }
+    entries = entries
+      .filter(e => !TREE_IGNORE.has(e.name))
+      .sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name));
+    entries.forEach((e, i) => {
+      if (lines.length >= TREE_MAX_LINES) { truncated = true; return; }
+      const last = i === entries.length - 1;
+      const isDir = e.isDirectory();
+      lines.push({ prefix: prefix + (last ? '└── ' : '├── '), name: isDir ? e.name + '/' : e.name, isDir });
+      if (isDir) walk(join(d, e.name), prefix + (last ? '    ' : '│   '));
+    });
+  };
+  walk(dir, '');
+  return { lines, truncated };
+}
+
+function FilesSection({ dir }: { dir: string }) {
+  const [tree] = useState(() => buildTree(dir));
+  const fileCount = tree.lines.filter(l => !l.isDir).length;
+  return (
+    <Section title={`Files (${fileCount}${tree.truncated ? '+' : ''})`}>
+      <Box paddingX={2}>
+        <Text color="blue" bold>{dirname(dir) === dir ? dir : dir.split('/').pop()}/</Text>
+      </Box>
+      {tree.lines.map((l, i) => (
+        <Box key={i} paddingX={2}>
+          <Text wrap="truncate-end">
+            <Text color="gray">{l.prefix}</Text>
+            <Text color={l.isDir ? 'blue' : undefined} bold={l.isDir}>{l.name}</Text>
+          </Text>
+        </Box>
+      ))}
+      {tree.truncated && (
+        <Box paddingX={2}><Text color="gray">… (more than {TREE_MAX_LINES} entries)</Text></Box>
+      )}
+    </Section>
+  );
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -385,7 +441,10 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
 
   const openInCode = () => {
     if (!path) return;
-    try { spawn('code', [path], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); } catch { /* ignore */ }
+    // Skills: open the skill directory as the workspace plus SKILL.md, so the
+    // whole structure is browsable/editable in VS Code
+    const args = isSkill(item) ? [dirname(path), path] : [path];
+    try { spawn('code', args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); } catch { /* ignore */ }
   };
 
   useEffect(() => { setScroll(0); setExpanded(false); setCopied(false); }, [item]);
@@ -449,6 +508,7 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
           {'pluginCount' in item                             && <MarketplaceBody  item={item as Marketplace} />}
           {'wordCount' in item                               && <RuleBody         item={item as Rule} />}
           <TimeSection item={item} />
+          {isSkill(item) && <FilesSection dir={dirname(item.filePath)} />}
         </Box>
         </PathCtx.Provider>
       </Box>
