@@ -47,7 +47,7 @@ export function StatusBar({ searchActive, modalOpen }: Props) {
       <Key k="s" label="group" />
       <Key k="t/T" label="sort by time" />
       <Key k="↵/→/l" label="detail" />
-      <Key k="q" label="quit" />
+      <Key k="q/Esc" label="quit" />
     </Box>
   );
 }

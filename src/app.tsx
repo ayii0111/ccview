@@ -196,7 +196,7 @@ export default function App({ data }: Props) {
     }
     if (searchActive) return;
 
-    if (input === 'q' || (key.ctrl && input === 'c')) {
+    if (input === 'q' || key.escape || (key.ctrl && input === 'c')) {
       process.exit(0);
     }
 
