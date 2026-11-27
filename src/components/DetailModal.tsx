@@ -224,13 +224,11 @@ function ContentSection({ text }: { text?: string }) {
   );
 }
 
-function DetailsSection({ item }: { item: Skill | Agent | Command }) {
+function BelongsToSection({ item }: { item: Skill | Agent | Command }) {
   return (
-    <Section title="Details">
+    <Section title="Belongs to">
       <Field label="scope" value={item.scope} valueColor={item.scope === 'global' ? 'cyan' : 'yellow'} />
       {item.pluginSource && <Field label="plugin" value={item.pluginSource} valueColor="magenta" />}
-      {'references' in item && item.references && item.references.length > 0 &&
-        <Field label="references" value={item.references.join(', ')} />}
     </Section>
   );
 }
@@ -240,7 +238,7 @@ function MarkdownItemBody({ item }: { item: Skill | Agent | Command }) {
   return (
     <>
       {item.description && <Description text={item.description} />}
-      <DetailsSection item={item} />
+      <BelongsToSection item={item} />
       <FrontmatterSection data={item.frontmatter} />
       <PathSection />
       <ContentSection text={item.content} />
