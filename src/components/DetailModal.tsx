@@ -111,7 +111,9 @@ function Field({ label, value, valueColor }: {
       <Box width={16} flexShrink={0}>
         <Text color="gray">{label}</Text>
       </Box>
-      <Box flexGrow={1} flexShrink={1} overflow="hidden">
+      {/* No overflow="hidden" here: Ink applies only the innermost clip, so a nested
+          clip would override the scroll viewport's and draw over the header. */}
+      <Box flexGrow={1} flexShrink={1}>
         <Text color={valueColor} wrap="truncate-middle">{value}</Text>
       </Box>
     </Box>
