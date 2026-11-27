@@ -45,7 +45,7 @@ export function StatusBar({ searchActive, modalOpen }: Props) {
       <Key k="s" label="group" />
       <Key k="t" label="by modified" />
       <Key k="T" label="by created" />
-      <Key k="↵" label="detail" />
+      <Key k="↵/→" label="detail" />
       <Key k="q" label="quit" />
     </Box>
   );

@@ -410,7 +410,7 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
   });
 
   useInput((input, key) => {
-    if (key.escape || input === 'q') onClose();
+    if (key.escape || input === 'q' || key.leftArrow) onClose();
     if ((input === 'o' || input === 'f') && path) {
       try { execSync(`open -R "${path}"`, { stdio: 'ignore' }); } catch { /* ignore */ }
     }
@@ -470,7 +470,7 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
         <Divider width={modalWidth - 6} />
       </Box>
       <Box paddingX={2} gap={3}>
-        <Key k="Esc" label="close" />
+        <Key k="Esc/←" label="close" />
         {path && <Key k="o" label="Finder" />}
         {path && <Key k="c" label="VS Code" />}
         {path && <Key k="y" label="copy path" />}

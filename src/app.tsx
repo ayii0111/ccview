@@ -175,7 +175,7 @@ export default function App({ data }: Props) {
   useInput((input, key) => {
     // Modal open: only handle close / Finder
     if (modalItem) {
-      if (key.escape || input === 'q') setModalItem(null);
+      if (key.escape || input === 'q' || key.leftArrow) setModalItem(null);
       return;
     }
 
@@ -197,8 +197,10 @@ export default function App({ data }: Props) {
       return;
     }
 
+    // Right: categories → items → open detail
     if (key.rightArrow) {
-      setActivePanel('items');
+      if (activePanel === 'items' && selectedItem) setModalItem(selectedItem);
+      else setActivePanel('items');
       return;
     }
 
