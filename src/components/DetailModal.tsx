@@ -329,7 +329,7 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
       flexShrink={0}
     >
       {/* ── Title bar ── */}
-      <Box paddingX={2} gap={2} overflow="hidden">
+      <Box paddingX={2} gap={2} overflow="hidden" alignItems="center">
         <Box borderStyle="single" borderColor={typeColor} paddingX={1}>
           <Text color={typeColor} bold>{typeLabel}</Text>
         </Box>
