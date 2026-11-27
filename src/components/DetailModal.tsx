@@ -76,9 +76,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 // Description block — prominent, wraps naturally.
 function Description({ text }: { text: string }) {
   return (
-    <Box paddingX={2} marginTop={1}>
-      <Text wrap="wrap">{text}</Text>
-    </Box>
+    <Section title="Description">
+      <Box paddingX={2}>
+        <Text wrap="wrap">{text}</Text>
+      </Box>
+    </Section>
   );
 }
 
@@ -313,8 +315,8 @@ function RuleBody({ item }: { item: Rule }) {
 // ─── Modal ────────────────────────────────────────────────────────────────────
 
 // Rows used by the modal's fixed chrome (everything except the scrollable body):
-//   border(2) + paddingY(2) + title badge(3) + top divider(2) + bottom divider(2) + key hints(2)
-const CHROME_ROWS = 13;
+//   border(2) + title badge(3) + top divider(1) + bottom divider(2) + key hints(1)
+const CHROME_ROWS = 9;
 
 function Key({ k, label }: { k: string; label: string }) {
   return (
@@ -431,7 +433,6 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
       borderColor="cyan"
       width={modalWidth}
       overflow="hidden"
-      paddingY={1}
       flexShrink={0}
     >
       {/* ── Title bar ── */}
@@ -448,9 +449,7 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
       </Box>
 
       {/* ── Divider ── */}
-      <Box marginTop={1}>
-        <Divider width={modalWidth - 6} />
-      </Box>
+      <Divider width={modalWidth - 6} />
 
       {/* ── Body (scrollable viewport) ── */}
       <Box ref={viewportRef} height={viewportHeight} flexShrink={0} overflow="hidden" flexDirection="column">
@@ -470,7 +469,7 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
       <Box marginTop={1}>
         <Divider width={modalWidth - 6} />
       </Box>
-      <Box paddingX={2} marginTop={1} gap={3}>
+      <Box paddingX={2} gap={3}>
         <Key k="Esc" label="close" />
         {path && <Key k="o" label="Finder" />}
         {path && <Key k="c" label="VS Code" />}
