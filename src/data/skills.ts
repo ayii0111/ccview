@@ -15,7 +15,7 @@ function loadSkillsFromDir(dir: string, scope: 'global' | 'project', pluginSourc
       const skillFile = join(skillDir, 'SKILL.md');
       if (!existsSync(skillFile)) continue;
 
-      const { data } = parseFrontmatter<{ name?: string; description?: string; license?: string }>(skillFile);
+      const { data, content } = parseFrontmatter<{ name?: string; description?: string; license?: string }>(skillFile);
       const name = data.name ?? entry;
 
       // Collect reference files
@@ -34,6 +34,8 @@ function loadSkillsFromDir(dir: string, scope: 'global' | 'project', pluginSourc
         pluginSource,
         license: data.license,
         references,
+        frontmatter: data,
+        content: content.slice(0, 2000),
       });
     } catch {
       // skip malformed entries

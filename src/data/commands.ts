@@ -25,6 +25,8 @@ function loadCommandsFromDir(dir: string, scope: 'global' | 'project', pluginSou
         filePath,
         pluginSource,
         body: readFileSync(filePath, 'utf-8'),
+        frontmatter: data,
+        content: content.slice(0, 2000),
       });
     } catch {
       // skip malformed

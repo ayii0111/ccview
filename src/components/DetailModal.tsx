@@ -132,51 +132,70 @@ function absoluteRect(el: DOMElement | null) {
 
 // ─── Detail bodies ────────────────────────────────────────────────────────────
 
-function SkillBody({ item }: { item: Skill }) {
-  return (
-    <>
-      {item.description && <Description text={item.description} />}
-      <Section title="Details">
-        <Field label="scope"  value={item.scope} valueColor={item.scope === 'global' ? 'cyan' : 'yellow'} />
-        {item.pluginSource && <Field label="plugin"     value={item.pluginSource} valueColor="magenta" />}
-        {item.license      && <Field label="license"    value={item.license} />}
-        {item.references && item.references.length > 0 &&
-          <Field label="references" value={item.references.join(', ')} />}
-      </Section>
-      <PathSection />
-    </>
-  );
+function formatFrontmatterValue(v: unknown): string {
+  if (v === null || v === undefined) return '';
+  if (v instanceof Date) return formatDateTime(v.getTime());
+  if (Array.isArray(v)) return v.map(formatFrontmatterValue).join(', ');
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v).trim();
 }
 
-function AgentBody({ item }: { item: Agent }) {
+// Every frontmatter field except description (shown above as the description block).
+function FrontmatterSection({ data }: { data?: Record<string, unknown> }) {
+  const entries = Object.entries(data ?? {}).filter(([k]) => k !== 'description');
+  if (entries.length === 0) return null;
+  // Widen the key column for long keys (e.g. disable-model-invocation) so they don't wrap
+  const keyWidth = Math.min(30, Math.max(16, ...entries.map(([k]) => k.length + 2)));
   return (
-    <>
-      {item.description && <Description text={item.description} />}
-      <Section title="Details">
-        <Field label="scope" value={item.scope} valueColor={item.scope === 'global' ? 'cyan' : 'yellow'} />
-        {item.pluginSource && <Field label="plugin" value={item.pluginSource} valueColor="magenta" />}
-        {item.model      && <Field label="model"  value={item.model} />}
-      </Section>
-      <PathSection />
-    </>
-  );
-}
-
-function CommandBody({ item }: { item: Command }) {
-  const preview = item.body.replace(/^---[\s\S]*?---\n/, '').trim().slice(0, 600);
-  return (
-    <>
-      {item.description && <Description text={item.description} />}
-      <Section title="Details">
-        <Field label="scope" value={item.scope} valueColor={item.scope === 'global' ? 'cyan' : 'yellow'} />
-        {item.pluginSource && <Field label="plugin" value={item.pluginSource} valueColor="magenta" />}
-      </Section>
-      <PathSection />
-      <Section title="Preview">
-        <Box paddingX={2} marginTop={1}>
-          <Text wrap="wrap" color="gray">{preview}</Text>
+    <Section title="Frontmatter">
+      {entries.map(([k, v]) => (
+        <Box key={k} paddingX={2}>
+          <Box width={keyWidth} flexShrink={0}>
+            <Text color="gray">{k}</Text>
+          </Box>
+          <Box flexGrow={1} flexShrink={1}>
+            <Text wrap="wrap">{formatFrontmatterValue(v)}</Text>
+          </Box>
         </Box>
-      </Section>
+      ))}
+    </Section>
+  );
+}
+
+const CONTENT_PREVIEW = 600;
+
+function ContentSection({ text }: { text?: string }) {
+  if (!text) return null;
+  const shown = text.length > CONTENT_PREVIEW ? text.slice(0, CONTENT_PREVIEW) + ' …' : text;
+  return (
+    <Section title="Content">
+      <Box paddingX={2} marginTop={1}>
+        <Text wrap="wrap" color="gray">{shown}</Text>
+      </Box>
+    </Section>
+  );
+}
+
+function DetailsSection({ item }: { item: Skill | Agent | Command }) {
+  return (
+    <Section title="Details">
+      <Field label="scope" value={item.scope} valueColor={item.scope === 'global' ? 'cyan' : 'yellow'} />
+      {item.pluginSource && <Field label="plugin" value={item.pluginSource} valueColor="magenta" />}
+      {'references' in item && item.references && item.references.length > 0 &&
+        <Field label="references" value={item.references.join(', ')} />}
+    </Section>
+  );
+}
+
+// Skills, agents and commands share one layout
+function MarkdownItemBody({ item }: { item: Skill | Agent | Command }) {
+  return (
+    <>
+      {item.description && <Description text={item.description} />}
+      <DetailsSection item={item} />
+      <FrontmatterSection data={item.frontmatter} />
+      <PathSection />
+      <ContentSection text={item.content} />
     </>
   );
 }
@@ -437,9 +456,7 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
       <Box ref={viewportRef} height={viewportHeight} flexShrink={0} overflow="hidden" flexDirection="column">
         <PathCtx.Provider value={{ path, copied, boxRef: pathBoxRef }}>
         <Box ref={contentRef} flexDirection="column" flexShrink={0} marginTop={-scroll}>
-          {'kind' in item && item.kind === 'skill'   && <SkillBody   item={item as Skill} />}
-          {'kind' in item && item.kind === 'agent'   && <AgentBody   item={item as Agent} />}
-          {'kind' in item && item.kind === 'command' && <CommandBody item={item as Command} />}
+          {'kind' in item && <MarkdownItemBody item={item as Skill | Agent | Command} />}
           {isHook(item) && <HookBody item={item} expanded={expanded} />}
           {'marketplace' in item && !('pluginCount' in item) && <PluginBody       item={item as InstalledPlugin} />}
           {'pluginCount' in item                             && <MarketplaceBody  item={item as Marketplace} />}

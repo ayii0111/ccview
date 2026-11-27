@@ -12,7 +12,7 @@ function loadAgentsFromDir(dir: string, scope: 'global' | 'project', pluginSourc
     if (!file.endsWith('.md')) continue;
     const filePath = join(dir, file);
     try {
-      const { data } = parseFrontmatter<{ name?: string; description?: string; model?: string }>(filePath);
+      const { data, content } = parseFrontmatter<{ name?: string; description?: string; model?: string }>(filePath);
       const name = data.name ?? basename(file, '.md');
       items.push({
         kind: 'agent',
@@ -23,6 +23,8 @@ function loadAgentsFromDir(dir: string, scope: 'global' | 'project', pluginSourc
         filePath,
         pluginSource,
         model: data.model,
+        frontmatter: data,
+        content: content.slice(0, 2000),
       });
     } catch {
       // skip malformed

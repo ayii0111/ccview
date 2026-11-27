@@ -26,6 +26,10 @@ export interface BaseItem extends TimeInfo {
   scope: Scope;
   filePath: string;
   pluginSource?: string;
+  /** All frontmatter fields of the source .md file */
+  frontmatter?: Record<string, unknown>;
+  /** Markdown body (after frontmatter), possibly truncated */
+  content?: string;
 }
 
 export interface Skill extends BaseItem {
