@@ -223,7 +223,7 @@ export function ItemPanel({
           // One line per item: the left part is clipped instead of wrapping. Usage is a
           // separate block on the right edge, so toggling it doesn't shift the left part.
           <Clickable key={`${item.id}-${index}`} onClick={() => onItemClick?.(index)} height={1}>
-            <Box flexGrow={showUsage ? 0 : 1} flexShrink={1} overflow="hidden" width={showUsage ? usageColumn : undefined}>
+            <Box flexGrow={showUsage ? 0 : 1} flexShrink={1} overflow="hidden" width={showUsage ? usageColumn + (isSelected ? 1 : 0) : undefined}>
             <Box flexShrink={0}>
             <Text>{indent}</Text>
             <Text
