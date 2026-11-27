@@ -30,13 +30,14 @@ export interface BaseItem extends TimeInfo {
   frontmatter?: Record<string, unknown>;
   /** Markdown body (after frontmatter), possibly truncated */
   content?: string;
+  /** Invocation stats (skills and commands only) */
+  usage?: SkillUsage;
 }
 
 export interface Skill extends BaseItem {
   kind: 'skill';
   license?: string;
   references?: string[];
-  usage?: SkillUsage;
 }
 
 /** How often a skill was invoked, from Claude Code transcripts (see data/usage.ts). */

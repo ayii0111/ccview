@@ -29,21 +29,24 @@ interface Props {
   usageMode?: boolean;
 }
 
-// "auto  3 man  0    2d" — auto 0 (model never invoked it) is highlighted red;
-// n/a when the skill disables model invocation. Last column: time since last use.
+// Fixed-width block "  0-auto   1-man     2d" pinned to the row's right edge, so the
+// -auto / -man labels line up across rows. auto 0 (model never invoked it) is red;
+// n/a when the item disables model invocation. Last column: time since last use.
+export const USAGE_WIDTH = 25;
+
 function UsageColumns({ item }: { item: AnyItem }) {
   const u = (item as Skill).usage;
-  if (!u) return null;
+  if (!u) return <Text>{' '.repeat(USAGE_WIDTH)}</Text>;
   const autoText = u.autoDisabled ? 'n/a' : String(u.auto);
   const neverAuto = !u.autoDisabled && u.auto === 0;
   return (
     <Text>
-      <Text color="gray"> auto</Text>
       <Text color={u.autoDisabled ? 'gray' : neverAuto ? 'red' : 'green'} bold={neverAuto}>{autoText.padStart(4)}</Text>
-      <Text color="gray"> man</Text>
-      <Text color={u.manual === 0 ? 'gray' : 'cyan'}>{String(u.manual).padStart(3)}</Text>
+      <Text color="gray">-auto</Text>
+      <Text color={u.manual === 0 ? 'gray' : 'cyan'}>{String(u.manual).padStart(4)}</Text>
+      <Text color="gray">-man</Text>
       <Text color={u.lastUsedAt === undefined ? 'gray' : 'magenta'}>
-        {' '}{(u.lastUsedAt === undefined ? 'never' : formatAge(u.lastUsedAt)).padStart(5)}
+        {(u.lastUsedAt === undefined ? 'never' : formatAge(u.lastUsedAt)).padStart(7)}
       </Text>
     </Text>
   );
@@ -113,7 +116,7 @@ export function ItemPanel({
 }: Props) {
   const rows = buildRows(items, groups);
   const showTime = sortMode !== 'default';
-  const showUsage = usageMode && category === 'skills';
+  const showUsage = usageMode && (category === 'skills' || category === 'commands');
   const hooksWithoutTime = showTime && category === 'hooks'
     && items.some(i => itemTime(i, sortMode) === undefined);
   const selectedRow = Math.max(0, rows.findIndex(r => r.type === 'item' && r.index === selectedIndex));
@@ -194,8 +197,7 @@ export function ItemPanel({
         const { item, index } = row;
         const isSelected = index === selectedIndex;
         const name = itemName(item);
-        // Narrower name column while usage columns are shown
-        const nameWidth = showUsage ? 24 : 31;
+        const nameWidth = 31;
         const displayName = name.length > nameWidth - 1 ? name.slice(0, nameWidth - 3) + '..' : name;
         const scope = itemScope(item);
         // In grouped mode the header already shows the parent
@@ -203,8 +205,10 @@ export function ItemPanel({
         const time = showTime ? itemTime(item, sortMode) : undefined;
 
         return (
-          // One line per item: overlong rows are clipped at the panel edge instead of wrapping
-          <Clickable key={`${item.id}-${index}`} onClick={() => onItemClick?.(index)} height={1} overflow="hidden">
+          // One line per item: the left part is clipped instead of wrapping. Usage is a
+          // separate block on the right edge, so toggling it doesn't shift the left part.
+          <Clickable key={`${item.id}-${index}`} onClick={() => onItemClick?.(index)} height={1}>
+            <Box flexGrow={1} flexShrink={1} overflow="hidden">
             <Box flexShrink={0}>
             <Text>{indent}</Text>
             <Text
@@ -219,12 +223,18 @@ export function ItemPanel({
                 {' '}{(time === undefined ? '—' : formatAge(time)).padStart(4)}
               </Text>
             )}
-            {showUsage && <UsageColumns item={item} />}
             {scope && <Text> </Text>}
             {scope && <ScopeBadge scope={scope} />}
             {parent && <Text> </Text>}
             {parent && <PluginBadge name={parent.name} color={parent.color} />}
             </Box>
+            </Box>
+            {showUsage && (
+              <Box flexShrink={0} width={USAGE_WIDTH + 2}>
+                <Text color="gray">│ </Text>
+                <UsageColumns item={item} />
+              </Box>
+            )}
           </Clickable>
         );
       })}

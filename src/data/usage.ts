@@ -115,7 +115,7 @@ function updateLedger(): Ledger {
   return ledger;
 }
 
-/** Attach usage stats to every skill. */
+/** Attach usage stats to every skill and command (commands are also invocable via the Skill tool). */
 export function applyUsage(data: AppData): void {
   const ledger = updateLedger();
   const bySkill = new Map<string, SkillUsage>();
@@ -125,7 +125,7 @@ export function applyUsage(data: AppData): void {
     if (u.lastUsedAt === undefined || e.at > u.lastUsedAt) u.lastUsedAt = e.at;
     bySkill.set(e.skill, u);
   }
-  for (const s of data.skills) {
+  for (const s of [...data.skills, ...data.commands]) {
     // Plugin skills are invoked as "plugin:name"; standalone ones by bare name
     const key = s.pluginSource ? `${s.pluginSource}:${s.name}` : s.name;
     const u = bySkill.get(key) ?? { auto: 0, manual: 0 };
