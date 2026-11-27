@@ -29,19 +29,17 @@ interface Props {
   usageMode?: boolean;
 }
 
-// Fixed-width block "  0-auto   1-man     2d" pinned to the row's right edge, so the
-// -auto / -man labels line up across rows. auto 0 (model never invoked it) is red;
-// n/a when the item disables model invocation. Last column: time since last use.
-export const USAGE_WIDTH = 25;
-
+// "n/a-auto   1-man     2d" — counts are padded to the width of "n/a" so the -auto /
+// -man labels line up across rows. auto 0 (model never invoked it) is red; n/a when
+// the item disables model invocation. Last column: time since last use.
 function UsageColumns({ item }: { item: AnyItem }) {
   const u = (item as Skill).usage;
-  if (!u) return <Text>{' '.repeat(USAGE_WIDTH)}</Text>;
+  if (!u) return null;
   const autoText = u.autoDisabled ? 'n/a' : String(u.auto);
   const neverAuto = !u.autoDisabled && u.auto === 0;
   return (
     <Text>
-      <Text color={u.autoDisabled ? 'gray' : neverAuto ? 'red' : 'green'} bold={neverAuto}>{autoText.padStart(4)}</Text>
+      <Text color={u.autoDisabled ? 'gray' : neverAuto ? 'red' : 'green'} bold={neverAuto}>{autoText.padStart(3)}</Text>
       <Text color="gray">-auto</Text>
       <Text color={u.manual === 0 ? 'gray' : 'cyan'}>{String(u.manual).padStart(4)}</Text>
       <Text color="gray">-man</Text>
@@ -50,6 +48,18 @@ function UsageColumns({ item }: { item: AnyItem }) {
       </Text>
     </Text>
   );
+}
+
+const NAME_WIDTH = 31;
+
+/** Display width of a row's left part (marker + name + time + badges), for aligning usage. */
+function leftWidth(item: AnyItem, indent: string, showTime: boolean, showParent: boolean): number {
+  let w = indent.length + 2 + NAME_WIDTH + (showTime ? 5 : 0);
+  const scope = itemScope(item);
+  if (scope) w += 1 + scope.length + 2;
+  const parent = showParent ? parentOf(item) : undefined;
+  if (parent) w += 1 + Math.min(parent.name.length, 24) + 2;
+  return w;
 }
 
 function itemName(item: AnyItem): string {
@@ -136,6 +146,11 @@ export function ItemPanel({
   }
   const visible = rows.slice(scrollOffset, scrollOffset + visibleCount);
   const indent = groups ? '  ' : '';
+  // Usage starts 2 columns after the widest left part (over all items, so it doesn't
+  // move while scrolling)
+  const usageColumn = showUsage
+    ? Math.max(0, ...items.map(i => leftWidth(i, indent, showTime, !groups))) + 2
+    : 0;
 
   return (
     <Clickable
@@ -197,7 +212,7 @@ export function ItemPanel({
         const { item, index } = row;
         const isSelected = index === selectedIndex;
         const name = itemName(item);
-        const nameWidth = 31;
+        const nameWidth = NAME_WIDTH;
         const displayName = name.length > nameWidth - 1 ? name.slice(0, nameWidth - 3) + '..' : name;
         const scope = itemScope(item);
         // In grouped mode the header already shows the parent
@@ -208,7 +223,7 @@ export function ItemPanel({
           // One line per item: the left part is clipped instead of wrapping. Usage is a
           // separate block on the right edge, so toggling it doesn't shift the left part.
           <Clickable key={`${item.id}-${index}`} onClick={() => onItemClick?.(index)} height={1}>
-            <Box flexGrow={1} flexShrink={1} overflow="hidden">
+            <Box flexGrow={showUsage ? 0 : 1} flexShrink={1} overflow="hidden" width={showUsage ? usageColumn : undefined}>
             <Box flexShrink={0}>
             <Text>{indent}</Text>
             <Text
@@ -230,8 +245,7 @@ export function ItemPanel({
             </Box>
             </Box>
             {showUsage && (
-              <Box flexShrink={0} width={USAGE_WIDTH + 2}>
-                <Text color="gray">│ </Text>
+              <Box flexShrink={0}>
                 <UsageColumns item={item} />
               </Box>
             )}
