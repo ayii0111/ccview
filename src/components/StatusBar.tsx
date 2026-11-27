@@ -11,7 +11,7 @@ interface Props {
 function Key({ k, label }: { k: string; label: string }) {
   return (
     <Text color="gray">
-      <Text color="white" bold>{k}</Text>:{label}
+      <Text color="blue" bold>{k}</Text>:{label}
     </Text>
   );
 }

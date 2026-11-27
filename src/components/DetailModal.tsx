@@ -25,7 +25,7 @@ function itemTitle(item: AnyItem): string {
   return item.id;
 }
 
-type KindColor = 'green' | 'blue' | 'yellow' | 'red' | 'magenta' | 'cyan' | 'white';
+type KindColor = 'green' | 'blue' | 'yellow' | 'red' | 'magenta' | 'cyan' | 'gray';
 
 function kindLabel(item: AnyItem): { label: string; color: KindColor } {
   if ('kind' in item) {
@@ -36,8 +36,8 @@ function kindLabel(item: AnyItem): { label: string; color: KindColor } {
   if ('event' in item && !('pluginCount' in item) && !('wordCount' in item)) return { label: 'hook',        color: 'red' };
   if ('marketplace' in item && !('pluginCount' in item))                     return { label: 'plugin',      color: 'magenta' };
   if ('pluginCount' in item)                                                  return { label: 'marketplace', color: 'cyan' };
-  if ('wordCount' in item)                                                    return { label: 'rule',        color: 'white' };
-  return { label: 'item', color: 'white' };
+  if ('wordCount' in item)                                                    return { label: 'rule',        color: 'gray' };
+  return { label: 'item', color: 'gray' };
 }
 
 // ─── Layout primitives ────────────────────────────────────────────────────────
@@ -54,7 +54,7 @@ function Field({ label, value, valueColor }: {
         <Text color="gray">{label}</Text>
       </Box>
       <Box flexGrow={1} flexShrink={1} overflow="hidden">
-        <Text color={valueColor ?? 'white'} wrap="truncate-middle">{value}</Text>
+        <Text color={valueColor} wrap="truncate-middle">{value}</Text>
       </Box>
     </Box>
   );
@@ -76,7 +76,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Description({ text }: { text: string }) {
   return (
     <Box paddingX={2} marginTop={1}>
-      <Text wrap="wrap" color="white">{text}</Text>
+      <Text wrap="wrap">{text}</Text>
     </Box>
   );
 }
@@ -333,7 +333,7 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
         <Box borderStyle="single" borderColor={typeColor} paddingX={1}>
           <Text color={typeColor} bold>{typeLabel}</Text>
         </Box>
-        <Text bold color="white">{title}</Text>
+        <Text bold>{title}</Text>
         {scope && (
           <Text color={scope === 'global' ? 'cyan' : 'yellow'} dimColor>
             [{scope}]

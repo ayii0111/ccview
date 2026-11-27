@@ -27,12 +27,13 @@ export function CategoryPanel({ categories, selectedIndex, active, height }: Pro
       width={22}
       flexShrink={0}
       height={height}
-      borderStyle="single"
-      borderColor={active ? 'white' : 'gray'}
+      borderStyle={active ? 'bold' : 'single'}
+      borderColor={active ? 'blue' : 'gray'}
+      borderDimColor={!active}
       paddingX={1}
       overflow="hidden"
     >
-      <Text bold color={active ? 'white' : 'gray'}> CATEGORIES</Text>
+      <Text bold={active} color={active ? 'blue' : 'gray'}> {active ? '● ' : ''}CATEGORIES</Text>
       <Text> </Text>
       {categories.map((cat, i) => {
         const isSelected = i === selectedIndex;
@@ -41,8 +42,8 @@ export function CategoryPanel({ categories, selectedIndex, active, height }: Pro
         return (
           <Box key={cat.kind}>
             <Text
-              color={isSelected ? 'black' : active ? 'white' : 'gray'}
-              backgroundColor={isSelected ? 'blue' : undefined}
+              color={isSelected ? (active ? 'whiteBright' : 'blue') : active ? undefined : 'gray'}
+              backgroundColor={isSelected && active ? 'blue' : undefined}
               bold={isSelected}
             >
               {isSelected ? '▶ ' : '  '}{label.padEnd(12)}{count}

@@ -110,16 +110,17 @@ export function ItemPanel({
       flexDirection="column"
       flexGrow={1}
       height={height}
-      borderStyle="single"
-      borderColor={active ? 'white' : 'gray'}
+      borderStyle={active ? 'bold' : 'single'}
+      borderColor={active ? 'blue' : 'gray'}
+      borderDimColor={!active}
       paddingX={1}
       overflow="hidden"
     >
       {/* Header row: title + search hint */}
       <Box justifyContent="space-between">
         <Text>
-          <Text bold color={active ? 'white' : 'gray'}>
-            {' '}{CATEGORY_LABELS[category]} ({items.length})
+          <Text bold={active} color={active ? 'blue' : 'gray'}>
+            {' '}{active ? '● ' : ''}{CATEGORY_LABELS[category]} ({items.length})
           </Text>
           {hooksWithoutTime && (
             <Text color="gray">  · settings hooks: no time, listed last</Text>
@@ -171,8 +172,8 @@ export function ItemPanel({
           <Box key={`${item.id}-${index}`}>
             <Text>{indent}</Text>
             <Text
-              color={isSelected ? 'black' : active ? 'white' : 'gray'}
-              backgroundColor={isSelected ? 'blue' : undefined}
+              color={isSelected ? (active ? 'whiteBright' : 'blue') : active ? undefined : 'gray'}
+              backgroundColor={isSelected && active ? 'blue' : undefined}
               bold={isSelected}
             >
               {isSelected ? '▶ ' : '  '}{displayName.padEnd(31)}
