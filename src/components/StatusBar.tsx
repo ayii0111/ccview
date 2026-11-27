@@ -43,8 +43,7 @@ export function StatusBar({ searchActive, modalOpen }: Props) {
       <Key k="/" label="search" />
       <Key k="g" label="scope" />
       <Key k="s" label="group" />
-      <Key k="t" label="by modified" />
-      <Key k="T" label="by created" />
+      <Key k="t/T" label="sort modified/created" />
       <Key k="↵/→/l" label="detail" />
       <Key k="q" label="quit" />
     </Box>
