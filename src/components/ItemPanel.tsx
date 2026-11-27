@@ -6,6 +6,7 @@ import { homedir } from 'os';
 import { ScopeBadge } from './ScopeBadge.js';
 import { PluginBadge } from './PluginBadge.js';
 import { SearchBar } from './SearchBar.js';
+import { Clickable } from '../clickable.js';
 
 interface Props {
   items: AnyItem[];
@@ -22,6 +23,8 @@ interface Props {
   onSearchCancel: () => void;
   visibleCount: number;
   height: number;
+  onItemClick?: (index: number) => void;
+  onPanelClick?: () => void;
 }
 
 function itemName(item: AnyItem): string {
@@ -82,6 +85,8 @@ export function ItemPanel({
   onSearchCancel,
   visibleCount,
   height,
+  onItemClick,
+  onPanelClick,
 }: Props) {
   const rows = buildRows(items, groups);
   const showTime = sortMode !== 'default';
@@ -106,7 +111,9 @@ export function ItemPanel({
   const indent = groups ? '  ' : '';
 
   return (
-    <Box
+    <Clickable
+      layer={0}
+      onClick={() => onPanelClick?.()}
       flexDirection="column"
       flexGrow={1}
       height={height}
@@ -118,7 +125,8 @@ export function ItemPanel({
     >
       {/* Header row: title + search hint */}
       <Box justifyContent="space-between">
-        <Text>
+        {/* key: Ink doesn't re-measure when only nested text changes, so remount on focus change */}
+        <Text key={`${active}-${hooksWithoutTime}`} wrap="truncate-end">
           <Text bold={active} color={active ? 'blue' : 'gray'}>
             {' '}{active ? '● ' : ''}{CATEGORY_LABELS[category]} ({items.length})
           </Text>
@@ -169,7 +177,7 @@ export function ItemPanel({
         const time = showTime ? itemTime(item, sortMode) : undefined;
 
         return (
-          <Box key={`${item.id}-${index}`}>
+          <Clickable key={`${item.id}-${index}`} onClick={() => onItemClick?.(index)}>
             <Text>{indent}</Text>
             <Text
               color={isSelected ? (active ? 'whiteBright' : 'blue') : active ? undefined : 'gray'}
@@ -187,7 +195,7 @@ export function ItemPanel({
             {scope && <ScopeBadge scope={scope} />}
             {parent && <Text> </Text>}
             {parent && <PluginBadge name={parent.name} color={parent.color} />}
-          </Box>
+          </Clickable>
         );
       })}
 
@@ -197,6 +205,6 @@ export function ItemPanel({
           {' '}↑↓ {selectedIndex + 1}/{items.length}
         </Text>
       )}
-    </Box>
+    </Clickable>
   );
 }

@@ -4,6 +4,7 @@ import { useTerminalSize } from '../hooks/useTerminalSize.js';
 import { homedir } from 'os';
 import { execSync, spawn } from 'child_process';
 import { mouse } from '../mouse-stdin.js';
+import { absoluteRect } from '../clickable.js';
 import type { AnyItem, Skill, Agent, Command, Hook, InstalledPlugin, Marketplace, Rule, TimeInfo } from '../types.js';
 import { formatDateTime, isHook } from '../parent.js';
 
@@ -117,19 +118,6 @@ function PathSection() {
       </Box>
     </Box>
   );
-}
-
-// Absolute position of an element within the rendered frame (sum of yoga offsets).
-function absoluteRect(el: DOMElement | null) {
-  if (!el?.yogaNode) return null;
-  const width = el.yogaNode.getComputedWidth();
-  const height = el.yogaNode.getComputedHeight();
-  let x = 0, y = 0;
-  for (let n: DOMElement | undefined = el; n?.yogaNode; n = n.parentNode as DOMElement | undefined) {
-    x += n.yogaNode.getComputedLeft();
-    y += n.yogaNode.getComputedTop();
-  }
-  return { x, y, width, height };
 }
 
 // ─── Detail bodies ────────────────────────────────────────────────────────────

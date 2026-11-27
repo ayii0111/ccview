@@ -291,6 +291,16 @@ export default function App({ data }: Props) {
       onSearchChange={setSearchQuery}
       onSearchSubmit={() => setSearchActive(false)}
       onSearchCancel={() => { setSearchActive(false); setSearchQuery(''); }}
+      // Click focuses; clicking the already-focused row enters it (like →)
+      onCategoryClick={(i) => {
+        if (activePanel === 'categories' && i === selectedCategoryIndex) setActivePanel('items');
+        else { setSelectedCategoryIndex(i); setActivePanel('categories'); }
+      }}
+      onItemClick={(i) => {
+        if (activePanel === 'items' && i === selectedItemIndex) setModalItem(filteredItems[i] ?? null);
+        else { setSelectedItemIndex(i); setActivePanel('items'); }
+      }}
+      onPanelClick={setActivePanel}
     />
   );
 }

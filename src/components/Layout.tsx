@@ -23,6 +23,9 @@ interface Props {
   onSearchChange: (v: string) => void;
   onSearchSubmit: () => void;
   onSearchCancel: () => void;
+  onCategoryClick?: (index: number) => void;
+  onItemClick?: (index: number) => void;
+  onPanelClick?: (panel: 'categories' | 'items') => void;
 }
 
 export function Layout({
@@ -42,6 +45,9 @@ export function Layout({
   onSearchChange,
   onSearchSubmit,
   onSearchCancel,
+  onCategoryClick,
+  onItemClick,
+  onPanelClick,
 }: Props) {
   const { cols, rows } = useTerminalSize();
 
@@ -76,8 +82,12 @@ export function Layout({
           selectedIndex={selectedCategoryIndex}
           active={activePanel === 'categories'}
           height={panelHeight}
+          onCategoryClick={onCategoryClick}
+          onPanelClick={() => onPanelClick?.('categories')}
         />
         <ItemPanel
+          onItemClick={onItemClick}
+          onPanelClick={() => onPanelClick?.('items')}
           items={items}
           groups={groups}
           sortMode={sortMode}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Box, Text } from 'ink';
 import type { Category, ScopeFilter } from '../types.js';
+import { Clickable } from '../clickable.js';
 
 interface Props {
   categories: Category[];
@@ -8,6 +9,8 @@ interface Props {
   active: boolean;
   height: number;
   scopeFilter?: ScopeFilter;
+  onCategoryClick?: (index: number) => void;
+  onPanelClick?: () => void;
 }
 
 const LABELS: Record<string, string> = {
@@ -20,9 +23,11 @@ const LABELS: Record<string, string> = {
   rules: 'Rules',
 };
 
-export function CategoryPanel({ categories, selectedIndex, active, height }: Props) {
+export function CategoryPanel({ categories, selectedIndex, active, height, onCategoryClick, onPanelClick }: Props) {
   return (
-    <Box
+    <Clickable
+      layer={0}
+      onClick={() => onPanelClick?.()}
       flexDirection="column"
       width={22}
       flexShrink={0}
@@ -40,7 +45,7 @@ export function CategoryPanel({ categories, selectedIndex, active, height }: Pro
         const label = LABELS[cat.kind] ?? cat.kind;
         const count = String(cat.count).padStart(3);
         return (
-          <Box key={cat.kind}>
+          <Clickable key={cat.kind} onClick={() => onCategoryClick?.(i)}>
             <Text
               color={isSelected ? (active ? 'whiteBright' : 'blue') : active ? undefined : 'gray'}
               backgroundColor={isSelected && active ? 'blue' : undefined}
@@ -48,9 +53,9 @@ export function CategoryPanel({ categories, selectedIndex, active, height }: Pro
             >
               {isSelected ? '▶ ' : '  '}{label.padEnd(12)}{count}
             </Text>
-          </Box>
+          </Clickable>
         );
       })}
-    </Box>
+    </Clickable>
   );
 }
