@@ -15,6 +15,7 @@ import { parentOf } from './parent.js';
 import { Layout } from './components/Layout.js';
 import { DetailModal } from './components/DetailModal.js';
 import { useMouseScroll } from './hooks/useMouseScroll.js';
+import { loadUiState, saveUiState } from './ui-state.js';
 
 const CATEGORY_ORDER: CategoryKind[] = [
   'skills', 'agents', 'commands', 'hooks', 'plugins', 'marketplaces', 'rules',
@@ -118,12 +119,15 @@ interface Props {
 }
 
 export default function App({ data }: Props) {
+  const [initial] = useState(loadUiState);
   const [activePanel, setActivePanel] = useState<ActivePanel>('categories');
-  const [selectedCategoryIndex, setSelectedCategoryIndex] = useState(0);
+  const [selectedCategoryIndex, setSelectedCategoryIndex] = useState(
+    initial.categoryIndex >= 0 && initial.categoryIndex < CATEGORY_ORDER.length ? initial.categoryIndex : 0
+  );
   const [selectedItemIndex, setSelectedItemIndex] = useState(0);
   const [searchActive, setSearchActive] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('all');
+  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>(initial.scopeFilter);
   const [modalItem, setModalItem] = useState<AnyItem | null>(null);
   const modalScrollRef = useRef<((delta: number) => void) | null>(null);
 
@@ -134,8 +138,13 @@ export default function App({ data }: Props) {
     [data, selectedCategory]
   );
 
-  const [groupMode, setGroupMode] = useState(false);
-  const [sortMode, setSortMode] = useState<SortMode>('default');
+  const [groupMode, setGroupMode] = useState(initial.groupMode);
+  const [sortMode, setSortMode] = useState<SortMode>(initial.sortMode);
+
+  // Remember view toggles for the next run
+  useEffect(() => {
+    saveUiState({ groupMode, sortMode, scopeFilter, categoryIndex: selectedCategoryIndex });
+  }, [groupMode, sortMode, scopeFilter, selectedCategoryIndex]);
   const grouped = groupMode && GROUPABLE.includes(selectedCategory);
 
   const { filteredItems, groups } = useMemo(() => {
