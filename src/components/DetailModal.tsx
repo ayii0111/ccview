@@ -1,8 +1,9 @@
-import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, createContext, useContext } from 'react';
 import { Box, Text, useInput, measureElement, type DOMElement } from 'ink';
 import { useTerminalSize } from '../hooks/useTerminalSize.js';
 import { homedir } from 'os';
-import { execSync } from 'child_process';
+import { execSync, spawn } from 'child_process';
+import { mouse } from '../mouse-stdin.js';
 import type { AnyItem, Skill, Agent, Command, Hook, InstalledPlugin, Marketplace, Rule, TimeInfo } from '../types.js';
 import { formatDateTime, isHook } from '../parent.js';
 
@@ -90,6 +91,45 @@ function Divider({ width }: { width: number }) {
   );
 }
 
+// Full item path, wrapped (never truncated). Click it, or press y, to copy.
+interface PathCtxValue {
+  path: string | null;
+  copied: boolean;
+  boxRef: React.RefObject<DOMElement>;
+}
+const PathCtx = createContext<PathCtxValue>({ path: null, copied: false, boxRef: { current: null } });
+
+function PathSection() {
+  const { path, copied, boxRef } = useContext(PathCtx);
+  if (!path) return null;
+  return (
+    <Box flexDirection="column" marginTop={1}>
+      <Box paddingX={2}>
+        <Text color="gray" dimColor>Path</Text>
+        <Text color={copied ? 'green' : 'gray'}>
+          {copied ? '  ✓ copied' : '  (click or y to copy)'}
+        </Text>
+      </Box>
+      <Box ref={boxRef} paddingX={2}>
+        <Text wrap="wrap" color="blue" underline>{path}</Text>
+      </Box>
+    </Box>
+  );
+}
+
+// Absolute position of an element within the rendered frame (sum of yoga offsets).
+function absoluteRect(el: DOMElement | null) {
+  if (!el?.yogaNode) return null;
+  const width = el.yogaNode.getComputedWidth();
+  const height = el.yogaNode.getComputedHeight();
+  let x = 0, y = 0;
+  for (let n: DOMElement | undefined = el; n?.yogaNode; n = n.parentNode as DOMElement | undefined) {
+    x += n.yogaNode.getComputedLeft();
+    y += n.yogaNode.getComputedTop();
+  }
+  return { x, y, width, height };
+}
+
 // ─── Detail bodies ────────────────────────────────────────────────────────────
 
 function SkillBody({ item }: { item: Skill }) {
@@ -98,12 +138,12 @@ function SkillBody({ item }: { item: Skill }) {
       {item.description && <Description text={item.description} />}
       <Section title="Details">
         <Field label="scope"  value={item.scope} valueColor={item.scope === 'global' ? 'cyan' : 'yellow'} />
+        {item.pluginSource && <Field label="plugin"     value={item.pluginSource} valueColor="magenta" />}
         {item.license      && <Field label="license"    value={item.license} />}
-        <Field label="path"   value={shortPath(item.filePath)} />
-        {item.pluginSource && <Field label="plugin"     value={item.pluginSource} />}
         {item.references && item.references.length > 0 &&
           <Field label="references" value={item.references.join(', ')} />}
       </Section>
+      <PathSection />
     </>
   );
 }
@@ -114,10 +154,10 @@ function AgentBody({ item }: { item: Agent }) {
       {item.description && <Description text={item.description} />}
       <Section title="Details">
         <Field label="scope" value={item.scope} valueColor={item.scope === 'global' ? 'cyan' : 'yellow'} />
+        {item.pluginSource && <Field label="plugin" value={item.pluginSource} valueColor="magenta" />}
         {item.model      && <Field label="model"  value={item.model} />}
-        <Field label="path"  value={shortPath(item.filePath)} />
-        {item.pluginSource && <Field label="plugin" value={item.pluginSource} />}
       </Section>
+      <PathSection />
     </>
   );
 }
@@ -129,9 +169,9 @@ function CommandBody({ item }: { item: Command }) {
       {item.description && <Description text={item.description} />}
       <Section title="Details">
         <Field label="scope" value={item.scope} valueColor={item.scope === 'global' ? 'cyan' : 'yellow'} />
-        <Field label="path"  value={shortPath(item.filePath)} />
-        {item.pluginSource && <Field label="plugin" value={item.pluginSource} />}
+        {item.pluginSource && <Field label="plugin" value={item.pluginSource} valueColor="magenta" />}
       </Section>
+      <PathSection />
       <Section title="Preview">
         <Box paddingX={2} marginTop={1}>
           <Text wrap="wrap" color="gray">{preview}</Text>
@@ -210,8 +250,8 @@ function PluginBody({ item }: { item: InstalledPlugin }) {
         <Field label="skills"   value={String(item.skillCount)} />
         <Field label="agents"   value={String(item.agentCount)} />
         <Field label="commands" value={String(item.commandCount)} />
-        <Field label="path"     value={shortPath(item.installPath)} />
       </Section>
+      <PathSection />
     </>
   );
 }
@@ -227,8 +267,8 @@ function MarketplaceBody({ item }: { item: Marketplace }) {
         <Field label="plugins"  value={String(item.pluginCount)} />
         {item.owner      && <Field label="owner"    value={item.owner.name} />}
         {item.lastUpdated && <Field label="updated" value={new Date(item.lastUpdated).toLocaleDateString()} />}
-        <Field label="location" value={shortPath(item.installLocation)} />
       </Section>
+      <PathSection />
     </>
   );
 }
@@ -238,10 +278,10 @@ function RuleBody({ item }: { item: Rule }) {
     <>
       <Section title="Details">
         <Field label="scope"    value={item.scope} valueColor={item.scope === 'global' ? 'cyan' : 'yellow'} />
-        <Field label="path"     value={shortPath(item.filePath)} />
         <Field label="words"    value={String(item.wordCount)} />
         <Field label="modified" value={new Date(item.lastModified).toLocaleDateString()} />
       </Section>
+      <PathSection />
       <Section title="Preview">
         <Box paddingX={2} marginTop={1}>
           <Text wrap="wrap" color="gray">{item.preview.slice(0, 600)}</Text>
@@ -254,8 +294,16 @@ function RuleBody({ item }: { item: Rule }) {
 // ─── Modal ────────────────────────────────────────────────────────────────────
 
 // Rows used by the modal's fixed chrome (everything except the scrollable body):
-//   border(2) + paddingY(2) + title badge(3) + top divider(2) + bottom divider(2) + actions(4)
-const CHROME_ROWS = 15;
+//   border(2) + paddingY(2) + title badge(3) + top divider(2) + bottom divider(2) + key hints(2)
+const CHROME_ROWS = 13;
+
+function Key({ k, label }: { k: string; label: string }) {
+  return (
+    <Text color="gray">
+      <Text color="blue" bold>{k}</Text>:{label}
+    </Text>
+  );
+}
 
 interface Props {
   item: AnyItem;
@@ -294,7 +342,44 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
   const [expanded, setExpanded] = useState(false);
   const expandable = isHook(item) && item.command.length > HOOK_COMMAND_PREVIEW;
 
-  useEffect(() => { setScroll(0); setExpanded(false); }, [item]);
+  const [copied, setCopied] = useState(false);
+  const pathBoxRef = useRef<DOMElement>(null);
+  const viewportRef = useRef<DOMElement>(null);
+
+  const copyPath = () => {
+    if (!path) return;
+    try {
+      execSync('pbcopy', { input: path, stdio: ['pipe', 'ignore', 'ignore'] });
+      setCopied(true);
+    } catch { /* ignore */ }
+  };
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(t);
+  }, [copied]);
+
+  // Clicking the path (inside the visible part of the viewport) copies it
+  const copyRef = useRef(copyPath);
+  copyRef.current = copyPath;
+  useEffect(() => {
+    const onClick = (x: number, y: number) => {
+      const r = absoluteRect(pathBoxRef.current);
+      const v = absoluteRect(viewportRef.current);
+      if (!r || !v) return;
+      const inside = (b: typeof r) => x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height;
+      if (inside(r) && inside(v)) copyRef.current();
+    };
+    mouse.on('click', onClick);
+    return () => { mouse.off('click', onClick); };
+  }, []);
+
+  const openInCode = () => {
+    if (!path) return;
+    try { spawn('code', [path], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); } catch { /* ignore */ }
+  };
+
+  useEffect(() => { setScroll(0); setExpanded(false); setCopied(false); }, [item]);
   useEffect(() => { setScroll(s => Math.min(s, maxScroll)); }, [maxScroll]);
 
   useEffect(() => {
@@ -309,6 +394,8 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
       try { execSync(`open -R "${path}"`, { stdio: 'ignore' }); } catch { /* ignore */ }
     }
     if (input === 'e' && expandable) setExpanded(x => !x);
+    if (input === 'c') openInCode();
+    if (input === 'y') copyPath();
     const page = Math.max(1, viewportHeight - 1);
     if (input === 'j' || key.downArrow) scrollBy(1);
     else if (input === 'k' || key.upArrow) scrollBy(-1);
@@ -347,7 +434,8 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
       </Box>
 
       {/* ── Body (scrollable viewport) ── */}
-      <Box height={viewportHeight} flexShrink={0} overflow="hidden" flexDirection="column">
+      <Box ref={viewportRef} height={viewportHeight} flexShrink={0} overflow="hidden" flexDirection="column">
+        <PathCtx.Provider value={{ path, copied, boxRef: pathBoxRef }}>
         <Box ref={contentRef} flexDirection="column" flexShrink={0} marginTop={-scroll}>
           {'kind' in item && item.kind === 'skill'   && <SkillBody   item={item as Skill} />}
           {'kind' in item && item.kind === 'agent'   && <AgentBody   item={item as Agent} />}
@@ -358,33 +446,20 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
           {'wordCount' in item                               && <RuleBody         item={item as Rule} />}
           <TimeSection item={item} />
         </Box>
+        </PathCtx.Provider>
       </Box>
 
-      {/* ── Actions ── */}
+      {/* ── Key hints ── */}
       <Box marginTop={1}>
         <Divider width={modalWidth - 6} />
       </Box>
       <Box paddingX={2} marginTop={1} gap={3}>
-        <Box borderStyle="single" borderColor="gray" paddingX={2}>
-          <Text><Text color="yellow" bold>Esc</Text><Text color="gray"> close</Text></Text>
-        </Box>
-        {path && (
-          <Box borderStyle="single" borderColor="gray" paddingX={2}>
-            <Text><Text color="yellow" bold>o</Text><Text color="gray"> show in Finder</Text></Text>
-          </Box>
-        )}
-        {expandable && (
-          <Box borderStyle="single" borderColor="gray" paddingX={2}>
-            <Text><Text color="yellow" bold>e</Text><Text color="gray"> {expanded ? 'collapse' : 'expand'}</Text></Text>
-          </Box>
-        )}
-        {maxScroll > 0 && (
-          <Box alignItems="center">
-            <Text color="gray">
-              <Text color="yellow" bold>j/k</Text> scroll {Math.round((scroll / maxScroll) * 100)}%
-            </Text>
-          </Box>
-        )}
+        <Key k="Esc" label="close" />
+        {path && <Key k="o" label="Finder" />}
+        {path && <Key k="c" label="VS Code" />}
+        {path && <Key k="y" label="copy path" />}
+        {expandable && <Key k="e" label={expanded ? 'collapse' : 'expand'} />}
+        {maxScroll > 0 && <Key k="j/k" label={`scroll ${Math.round((scroll / maxScroll) * 100)}%`} />}
       </Box>
     </Box>
   );
