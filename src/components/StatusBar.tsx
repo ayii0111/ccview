@@ -39,13 +39,14 @@ export function StatusBar({ searchActive, modalOpen }: Props) {
   }
 
   return (
-    <Box paddingX={1} gap={3}>
+    <Box paddingX={1} gap={2} height={1} overflow="hidden">
       <Key k="Tab" label="panel" />
       <Key k="hjkl" label="move" />
       <Key k="/" label="search" />
       <Key k="g" label="scope" />
       <Key k="s" label="group" />
-      <Key k="t/T" label="sort by time" />
+      <Key k="u" label="usage" />
+      <Key k="t/T" label="time sort" />
       <Key k="↵/→/l" label="detail" />
       <Key k="q/Esc" label="quit" />
     </Box>

@@ -36,6 +36,18 @@ export interface Skill extends BaseItem {
   kind: 'skill';
   license?: string;
   references?: string[];
+  usage?: SkillUsage;
+}
+
+/** How often a skill was invoked, from Claude Code transcripts (see data/usage.ts). */
+export interface SkillUsage {
+  /** model called the Skill tool */
+  auto: number;
+  /** user typed /skill */
+  manual: number;
+  lastUsedAt?: number;
+  /** frontmatter disable-model-invocation: the model can't invoke it, so auto is n/a */
+  autoDisabled?: boolean;
 }
 
 export interface Agent extends BaseItem {

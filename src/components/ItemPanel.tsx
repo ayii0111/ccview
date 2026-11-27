@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Text } from 'ink';
-import type { AnyItem, CategoryKind, ItemGroup, SortMode, TimeInfo } from '../types.js';
+import type { AnyItem, CategoryKind, ItemGroup, Skill, SortMode, TimeInfo } from '../types.js';
 import { parentOf, formatAge } from '../parent.js';
 import { homedir } from 'os';
 import { ScopeBadge } from './ScopeBadge.js';
@@ -25,6 +25,28 @@ interface Props {
   height: number;
   onItemClick?: (index: number) => void;
   onPanelClick?: () => void;
+  /** Skills: show auto/manual invocation counts and last-used age */
+  usageMode?: boolean;
+}
+
+// "auto  3 man  0    2d" — auto 0 (model never invoked it) is highlighted red;
+// n/a when the skill disables model invocation. Last column: time since last use.
+function UsageColumns({ item }: { item: AnyItem }) {
+  const u = (item as Skill).usage;
+  if (!u) return null;
+  const autoText = u.autoDisabled ? 'n/a' : String(u.auto);
+  const neverAuto = !u.autoDisabled && u.auto === 0;
+  return (
+    <Text>
+      <Text color="gray"> auto</Text>
+      <Text color={u.autoDisabled ? 'gray' : neverAuto ? 'red' : 'green'} bold={neverAuto}>{autoText.padStart(4)}</Text>
+      <Text color="gray"> man</Text>
+      <Text color={u.manual === 0 ? 'gray' : 'cyan'}>{String(u.manual).padStart(3)}</Text>
+      <Text color={u.lastUsedAt === undefined ? 'gray' : 'magenta'}>
+        {' '}{(u.lastUsedAt === undefined ? 'never' : formatAge(u.lastUsedAt)).padStart(5)}
+      </Text>
+    </Text>
+  );
 }
 
 function itemName(item: AnyItem): string {
@@ -87,9 +109,11 @@ export function ItemPanel({
   height,
   onItemClick,
   onPanelClick,
+  usageMode = false,
 }: Props) {
   const rows = buildRows(items, groups);
   const showTime = sortMode !== 'default';
+  const showUsage = usageMode && category === 'skills';
   const hooksWithoutTime = showTime && category === 'hooks'
     && items.some(i => itemTime(i, sortMode) === undefined);
   const selectedRow = Math.max(0, rows.findIndex(r => r.type === 'item' && r.index === selectedIndex));
@@ -170,31 +194,37 @@ export function ItemPanel({
         const { item, index } = row;
         const isSelected = index === selectedIndex;
         const name = itemName(item);
-        const displayName = name.length > 30 ? name.slice(0, 28) + '..' : name;
+        // Narrower name column while usage columns are shown
+        const nameWidth = showUsage ? 24 : 31;
+        const displayName = name.length > nameWidth - 1 ? name.slice(0, nameWidth - 3) + '..' : name;
         const scope = itemScope(item);
         // In grouped mode the header already shows the parent
         const parent = groups ? undefined : parentOf(item);
         const time = showTime ? itemTime(item, sortMode) : undefined;
 
         return (
-          <Clickable key={`${item.id}-${index}`} onClick={() => onItemClick?.(index)}>
+          // One line per item: overlong rows are clipped at the panel edge instead of wrapping
+          <Clickable key={`${item.id}-${index}`} onClick={() => onItemClick?.(index)} height={1} overflow="hidden">
+            <Box flexShrink={0}>
             <Text>{indent}</Text>
             <Text
               color={isSelected ? (active ? 'whiteBright' : 'blue') : active ? undefined : 'gray'}
               backgroundColor={isSelected && active ? 'blue' : undefined}
               bold={isSelected}
             >
-              {isSelected ? '▶ ' : '  '}{displayName.padEnd(31)}
+              {isSelected ? '▶ ' : '  '}{displayName.padEnd(nameWidth)}
             </Text>
             {showTime && (
               <Text color={time === undefined ? 'gray' : 'magenta'}>
                 {' '}{(time === undefined ? '—' : formatAge(time)).padStart(4)}
               </Text>
             )}
+            {showUsage && <UsageColumns item={item} />}
             {scope && <Text> </Text>}
             {scope && <ScopeBadge scope={scope} />}
             {parent && <Text> </Text>}
             {parent && <PluginBadge name={parent.name} color={parent.color} />}
+            </Box>
           </Clickable>
         );
       })}

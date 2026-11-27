@@ -139,12 +139,13 @@ export default function App({ data }: Props) {
   );
 
   const [groupMode, setGroupMode] = useState(initial.groupMode);
+  const [usageMode, setUsageMode] = useState(initial.usageMode);
   const [sortMode, setSortMode] = useState<SortMode>(initial.sortMode);
 
   // Remember view toggles for the next run
   useEffect(() => {
-    saveUiState({ groupMode, sortMode, scopeFilter, categoryIndex: selectedCategoryIndex });
-  }, [groupMode, sortMode, scopeFilter, selectedCategoryIndex]);
+    saveUiState({ groupMode, usageMode, sortMode, scopeFilter, categoryIndex: selectedCategoryIndex });
+  }, [groupMode, usageMode, sortMode, scopeFilter, selectedCategoryIndex]);
   const grouped = groupMode && GROUPABLE.includes(selectedCategory);
 
   const { filteredItems, groups } = useMemo(() => {
@@ -228,6 +229,11 @@ export default function App({ data }: Props) {
       return;
     }
 
+    if (input === 'u') {
+      setUsageMode(m => !m);
+      return;
+    }
+
     // t: modified time (falls back to created), T: created time; same key again = default
     if (input === 't' || input === 'T') {
       const mode: SortMode = input === 't' ? 'modified' : 'created';
@@ -280,6 +286,7 @@ export default function App({ data }: Props) {
       items={filteredItems}
       groups={groups}
       groupMode={groupMode}
+      usageMode={usageMode}
       sortMode={sortMode}
       selectedItemIndex={selectedItemIndex}
       activePanel={activePanel}

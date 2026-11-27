@@ -12,6 +12,7 @@ interface Props {
   items: AnyItem[];
   groups: ItemGroup[] | null;
   groupMode: boolean;
+  usageMode: boolean;
   sortMode: SortMode;
   selectedItemIndex: number;
   activePanel: 'categories' | 'items';
@@ -34,6 +35,7 @@ export function Layout({
   items,
   groups,
   groupMode,
+  usageMode,
   sortMode,
   selectedItemIndex,
   activePanel,
@@ -72,6 +74,7 @@ export function Layout({
         {projectName && <Text color="gray">· {projectName}  </Text>}
         <Text color={scopeFilter === 'all' ? 'gray' : 'yellow'}>scope: {scopeLabel}  </Text>
         {groupMode && <Text color="green">group: space  </Text>}
+        {usageMode && <Text color="cyan">usage  </Text>}
         {sortMode !== 'default' && <Text color="magenta">sort: {sortMode} time</Text>}
       </Box>
 
@@ -87,6 +90,7 @@ export function Layout({
         />
         <ItemPanel
           onItemClick={onItemClick}
+          usageMode={usageMode}
           onPanelClick={() => onPanelClick?.('items')}
           items={items}
           groups={groups}
