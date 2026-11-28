@@ -1,5 +1,7 @@
 # ccview
 
+> **Fork notice:** this is a modified fork of [onmyway133/ccview](https://github.com/onmyway133/ccview) by Khoa Pham, released under the MIT License (see [LICENSE](LICENSE)). It is not the official version.
+
 Terminal UI for browsing all Claude Code tools installed on your system — skills, agents, commands, hooks, plugins, marketplaces, and rules — without opening a Claude session.
 
 ![](images/view.png)
@@ -29,16 +31,18 @@ Terminal UI for browsing all Claude Code tools installed on your system — skil
 
 ## Install
 
-```bash
-npm install -g @onmyway133/ccview
-```
-
-Or run without installing:
+This fork is not published to npm. Install from source:
 
 ```bash
-bunx @onmyway133/ccview
-npx @onmyway133/ccview
+git clone https://github.com/ayii0111/ccview.git
+cd ccview
+bun install
+bun run build
+bun link            # registers @ayii0111/ccview
+bun link -g @ayii0111/ccview   # puts `ccview` on your PATH
 ```
+
+The original version is available as `@onmyway133/ccview` on npm.
 
 ## Usage
 

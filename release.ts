@@ -24,4 +24,4 @@ await $`git tag ${next}`;
 await $`git push && git push --tags`;
 await $`npm publish --access public`;
 
-console.log(`Published @onmyway133/ccview@${next}`);
+console.log(`Published @ayii0111/ccview@${next}`);

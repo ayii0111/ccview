@@ -1,5 +1,5 @@
 {
-  "name": "@onmyway133/ccview",
+  "name": "@ayii0111/ccview",
   "version": "1.0.3",
   "description": "Terminal UI for browsing Claude Code tools — skills, agents, commands, hooks, plugins, and more",
   "bin": {
@@ -35,5 +35,13 @@
     "tui",
     "anthropic"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "author": "ayii0111 (https://github.com/ayii0111)",
+  "contributors": [
+    "Khoa Pham (https://github.com/onmyway133) — original author"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayii0111/ccview.git"
+  }
 }
