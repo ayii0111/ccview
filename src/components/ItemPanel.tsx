@@ -39,8 +39,14 @@ function UsageColumns({ item }: { item: AnyItem }) {
   const neverAuto = !u.autoDisabled && u.auto === 0;
   return (
     <Text>
-      <Text color={u.autoDisabled ? 'gray' : neverAuto ? 'red' : 'green'} bold={neverAuto}>{autoText.padStart(3)}</Text>
-      <Text color="gray">-auto</Text>
+      {u.autoDisabled ? (
+        <Text dimColor bold>{autoText.padStart(3)}-auto</Text>
+      ) : (
+        <>
+          <Text color={neverAuto ? 'red' : 'green'} bold={neverAuto}>{autoText.padStart(3)}</Text>
+          <Text color="gray">-auto</Text>
+        </>
+      )}
       <Text color={u.manual === 0 ? 'gray' : 'cyan'}>{String(u.manual).padStart(4)}</Text>
       <Text color="gray">-man</Text>
       <Text color={u.lastUsedAt === undefined ? 'gray' : 'magenta'}>
