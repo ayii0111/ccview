@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, statSync } from 'fs';
-import { join } from 'path';
+import { existsSync, readFileSync, realpathSync, statSync } from 'fs';
+import { dirname, join, resolve } from 'path';
 import { homedir } from 'os';
 import type { Rule } from '../types.js';
 
@@ -21,23 +21,44 @@ function loadRule(filePath: string, scope: 'global' | 'project'): Rule | null {
   }
 }
 
-export function loadRules(projectRoot?: string): Rule[] {
+/** Directories from `start` up to `home` (inclusive), nearest first; up to / if start is outside home. */
+function ancestors(start: string, home: string): string[] {
+  const dirs: string[] = [];
+  let dir = resolve(start);
+  const stop = resolve(home);
+  for (;;) {
+    dirs.push(dir);
+    if (dir === stop) break;
+    const parent = dirname(dir);
+    if (parent === dir) break; // filesystem root
+    dir = parent;
+  }
+  return dirs;
+}
+
+/**
+ * The global ~/.claude/CLAUDE.md, then every CLAUDE.md (and .claude/CLAUDE.md,
+ * CLAUDE.local.md) from the working directory up to the home directory, nearest first.
+ */
+export function loadRules(projectRoot?: string, cwd: string = process.cwd(), home: string = homedir()): Rule[] {
   const results: Rule[] = [];
+  const seen = new Set<string>();
+  const add = (filePath: string, scope: 'global' | 'project') => {
+    let key = filePath;
+    try { key = realpathSync(filePath); } catch { /* missing */ }
+    if (seen.has(key)) return;
+    const rule = loadRule(filePath, scope);
+    if (!rule) return;
+    seen.add(key);
+    results.push(rule);
+  };
 
-  // Global CLAUDE.md
-  const globalRule = loadRule(join(homedir(), '.claude', 'CLAUDE.md'), 'global');
-  if (globalRule) results.push(globalRule);
+  add(join(home, '.claude', 'CLAUDE.md'), 'global');
 
-  if (projectRoot) {
-    // Project root CLAUDE.md
-    const rootRule = loadRule(join(projectRoot, 'CLAUDE.md'), 'project');
-    if (rootRule) results.push(rootRule);
-
-    // Project .claude/CLAUDE.md
-    const dotClaudeRule = loadRule(join(projectRoot, '.claude', 'CLAUDE.md'), 'project');
-    if (dotClaudeRule && dotClaudeRule.filePath !== rootRule?.filePath) {
-      results.push(dotClaudeRule);
-    }
+  for (const dir of ancestors(projectRoot ?? cwd, home)) {
+    add(join(dir, 'CLAUDE.md'), 'project');
+    add(join(dir, '.claude', 'CLAUDE.md'), 'project');
+    add(join(dir, 'CLAUDE.local.md'), 'project');
   }
 
   return results;

@@ -189,6 +189,26 @@ describe('rules loader', () => {
     expect(wordCount).toBeGreaterThan(0);
     expect(content).toContain('Project');
   });
+
+  it('collects CLAUDE.md from the working directory up to home', async () => {
+    const { loadRules } = await import('../src/data/rules.js');
+    const home = join(TMP, 'home');
+    const cwd = join(home, 'projects', 'app');
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    mkdirSync(join(cwd, '.claude'), { recursive: true });
+    writeFileSync(join(home, '.claude', 'CLAUDE.md'), 'global');
+    writeFileSync(join(home, 'projects', 'CLAUDE.md'), 'projects');
+    writeFileSync(join(cwd, 'CLAUDE.md'), 'app');
+    writeFileSync(join(cwd, '.claude', 'CLAUDE.md'), 'app dot');
+
+    const rules = loadRules(undefined, cwd, home);
+    expect(rules.map(r => [r.scope, r.filePath.slice(home.length)])).toEqual([
+      ['global', '/.claude/CLAUDE.md'],
+      ['project', '/projects/app/CLAUDE.md'],
+      ['project', '/projects/app/.claude/CLAUDE.md'],
+      ['project', '/projects/CLAUDE.md'],
+    ]);
+  });
 });
 
 describe('type narrowing helpers', () => {
