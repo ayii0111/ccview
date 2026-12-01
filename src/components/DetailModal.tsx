@@ -385,8 +385,8 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
   const title = itemTitle(item);
   const scope = 'scope' in item ? (item as { scope: string }).scope : null;
 
-  // Cap at 88 cols; always leave at least 2 chars margin on each side
-  const modalWidth = Math.min(cols, 88);
+  // Full terminal width, so long lines (e.g. doc comments) keep their own line breaks
+  const modalWidth = cols;
 
   // Keep total modal height below terminal rows (Ink renders from the bottom otherwise),
   // and scroll the body inside a fixed viewport.
