@@ -24,7 +24,7 @@ function loadAgentsFromDir(dir: string, scope: 'global' | 'project', pluginSourc
         pluginSource,
         model: data.model,
         frontmatter: data,
-        content: content.slice(0, 2000),
+        content,
       });
     } catch {
       // skip malformed

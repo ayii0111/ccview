@@ -210,11 +210,10 @@ function FrontmatterSection({ data }: { data?: Record<string, unknown> }) {
   );
 }
 
-const CONTENT_PREVIEW = 600;
-
-function ContentSection({ text, full = false }: { text?: string; full?: boolean }) {
+// Always the full text: the modal body scrolls
+function ContentSection({ text }: { text?: string }) {
   if (!text) return null;
-  const shown = !full && text.length > CONTENT_PREVIEW ? text.slice(0, CONTENT_PREVIEW) + ' …' : text;
+  const shown = text;
   return (
     <Section title="Content">
       <Box paddingX={2} marginTop={1}>
@@ -241,8 +240,7 @@ function MarkdownItemBody({ item }: { item: Skill | Agent | Command }) {
       <BelongsToSection item={item} />
       <FrontmatterSection data={item.frontmatter} />
       <PathSection />
-      {/* Mod commands show their doc comment, always in full */}
-      <ContentSection text={item.content} full={'mod' in item && !!item.mod} />
+      <ContentSection text={item.content} />
     </>
   );
 }
@@ -348,9 +346,9 @@ function RuleBody({ item }: { item: Rule }) {
         <Field label="modified" value={new Date(item.lastModified).toLocaleDateString()} />
       </Section>
       <PathSection />
-      <Section title="Preview">
+      <Section title="Content">
         <Box paddingX={2} marginTop={1}>
-          <Text wrap="wrap" color="gray">{item.preview.slice(0, 600)}</Text>
+          <Text wrap="wrap" color="gray">{item.preview}</Text>
         </Box>
       </Section>
     </>

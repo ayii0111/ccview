@@ -26,7 +26,7 @@ function loadCommandsFromDir(dir: string, scope: 'global' | 'project', pluginSou
         pluginSource,
         body: readFileSync(filePath, 'utf-8'),
         frontmatter: data,
-        content: content.slice(0, 2000),
+        content,
       });
     } catch {
       // skip malformed
@@ -120,8 +120,8 @@ function loadModCommands(pluginPath: string, pluginSource: string): Command[] {
           ...(argumentHint ? { 'argument-hint': argumentHint } : {}),
           'disable-model-invocation': true,
         },
-        // A leading /* ... */ block is the command's doc: show it (in full) instead of the code
-        content: leadingBlockComment(src) ?? src.slice(0, 2000),
+        // A leading /* ... */ block is the command's doc: show only it; otherwise the whole file
+        content: leadingBlockComment(src) ?? src,
       });
     }
   }

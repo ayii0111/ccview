@@ -35,7 +35,7 @@ function loadSkillsFromDir(dir: string, scope: 'global' | 'project', pluginSourc
         license: data.license,
         references,
         frontmatter: data,
-        content: content.slice(0, 2000),
+        content,
       });
     } catch {
       // skip malformed entries

@@ -12,7 +12,7 @@ function loadRule(filePath: string, scope: 'global' | 'project'): Rule | null {
       id: `${scope}#${filePath}`,
       scope,
       filePath,
-      preview: content.slice(0, 500),
+      preview: content,
       wordCount: content.split(/\s+/).filter(Boolean).length,
       lastModified: stat.mtime.toISOString(),
     };
