@@ -126,8 +126,8 @@ export function applyUsage(data: AppData): void {
     bySkill.set(e.skill, u);
   }
   for (const s of [...data.skills, ...data.commands]) {
-    // Plugin skills are invoked as "plugin:name"; standalone ones by bare name
-    const key = s.pluginSource ? `${s.pluginSource}:${s.name}` : s.name;
+    // Plugin skills are invoked as "plugin:name"; standalone ones and mod commands by bare name
+    const key = s.pluginSource && !('mod' in s && s.mod) ? `${s.pluginSource}:${s.name}` : s.name;
     const u = bySkill.get(key) ?? { auto: 0, manual: 0 };
     const fm = s.frontmatter ?? {};
     s.usage = { ...u, autoDisabled: fm['disable-model-invocation'] === true || fm['disable-model-invocation'] === 'true' };

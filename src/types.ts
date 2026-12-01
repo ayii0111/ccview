@@ -59,6 +59,8 @@ export interface Agent extends BaseItem {
 export interface Command extends BaseItem {
   kind: 'command';
   body: string;
+  /** Registered at runtime by a plugin mod module (`$.command.register`), not a .md file */
+  mod?: boolean;
 }
 
 export interface Hook extends TimeInfo {
