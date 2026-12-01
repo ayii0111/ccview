@@ -212,9 +212,9 @@ function FrontmatterSection({ data }: { data?: Record<string, unknown> }) {
 
 const CONTENT_PREVIEW = 600;
 
-function ContentSection({ text }: { text?: string }) {
+function ContentSection({ text, full = false }: { text?: string; full?: boolean }) {
   if (!text) return null;
-  const shown = text.length > CONTENT_PREVIEW ? text.slice(0, CONTENT_PREVIEW) + ' …' : text;
+  const shown = !full && text.length > CONTENT_PREVIEW ? text.slice(0, CONTENT_PREVIEW) + ' …' : text;
   return (
     <Section title="Content">
       <Box paddingX={2} marginTop={1}>
@@ -241,7 +241,8 @@ function MarkdownItemBody({ item }: { item: Skill | Agent | Command }) {
       <BelongsToSection item={item} />
       <FrontmatterSection data={item.frontmatter} />
       <PathSection />
-      <ContentSection text={item.content} />
+      {/* Mod commands show their doc comment, always in full */}
+      <ContentSection text={item.content} full={'mod' in item && !!item.mod} />
     </>
   );
 }

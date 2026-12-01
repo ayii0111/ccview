@@ -63,6 +63,13 @@ function readProp(obj: string, src: string, key: string): string | undefined {
   return decl ? readStringLiteral(src, decl.index + decl[0].length) : undefined;
 }
 
+/** Text of the /* ... *\/ comment at the very top of a source file (after an optional shebang). */
+function leadingBlockComment(src: string): string | undefined {
+  const m = /^(?:#![^\n]*\n)?\s*\/\*([\s\S]*?)\*\//.exec(src);
+  const text = m?.[1].replace(/^\s*\n|\n\s*$/g, '').trimEnd();
+  return text || undefined;
+}
+
 /**
  * Slash commands a plugin registers at runtime from a mod module
  * (`hooks/hooks.json` → `{ "modules": [...] }`, each calling `$.command.register({ name, description })`).
@@ -113,7 +120,8 @@ function loadModCommands(pluginPath: string, pluginSource: string): Command[] {
           ...(argumentHint ? { 'argument-hint': argumentHint } : {}),
           'disable-model-invocation': true,
         },
-        content: src.slice(0, 2000),
+        // A leading /* ... */ block is the command's doc: show it (in full) instead of the code
+        content: leadingBlockComment(src) ?? src.slice(0, 2000),
       });
     }
   }
