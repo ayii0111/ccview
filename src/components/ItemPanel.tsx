@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { Box, Text } from 'ink';
 import type { AnyItem, CategoryKind, ItemGroup, Skill, SortMode, TimeInfo } from '../types.js';
 import { parentOf, formatAge } from '../parent.js';
@@ -27,6 +27,8 @@ interface Props {
   onPanelClick?: () => void;
   /** Skills: show auto/manual invocation counts and last-used age */
   usageMode?: boolean;
+  /** Set by the panel: scrolls the list viewport by delta rows (mouse wheel) */
+  scrollRef?: React.MutableRefObject<((delta: number) => void) | null>;
 }
 
 // "n/a-auto   1-man     2d" — counts are padded to the width of "n/a" so the -auto /
@@ -59,10 +61,15 @@ function UsageColumns({ item }: { item: AnyItem }) {
 const NAME_WIDTH = 31;
 
 /** Display width of a row's left part (marker + name + time + badges), for aligning usage. */
-function leftWidth(item: AnyItem, indent: string, showTime: boolean, showParent: boolean): number {
+/** Tag on skills listed under Commands (user-only skills) */
+const SKILL_TAG = ' [skill]';
+const isSkill = (item: AnyItem) => 'kind' in item && item.kind === 'skill';
+
+function leftWidth(item: AnyItem, indent: string, showTime: boolean, showParent: boolean, showSkillTag: boolean): number {
   let w = indent.length + 2 + NAME_WIDTH + (showTime ? 5 : 0);
   const scope = itemScope(item);
   if (scope) w += 1 + scope.length + 2;
+  if (showSkillTag && isSkill(item)) w += SKILL_TAG.length;
   const parent = showParent ? parentOf(item) : undefined;
   if (parent) w += 1 + Math.min(parent.name.length, 24) + 2;
   return w;
@@ -129,6 +136,7 @@ export function ItemPanel({
   onItemClick,
   onPanelClick,
   usageMode = false,
+  scrollRef,
 }: Props) {
   const rows = buildRows(items, groups);
   const showTime = sortMode !== 'default';
@@ -137,25 +145,40 @@ export function ItemPanel({
     && items.some(i => itemTime(i, sortMode) === undefined);
   const selectedRow = Math.max(0, rows.findIndex(r => r.type === 'item' && r.index === selectedIndex));
 
-  // Keep selected row centered in the visible window.
+  const showSkillTag = category === 'commands';
+  const maxOffset = Math.max(0, rows.length - visibleCount);
+
+  // Scroll offset: re-centred on the selected row whenever the selection (or the list /
+  // window) changes; the mouse wheel moves it freely without touching the selection.
   // visibleCount already accounts for all fixed rows (borders, title, spacer, scroll indicator).
-  let scrollOffset = Math.max(
-    0,
-    Math.min(
-      selectedRow - Math.floor(visibleCount / 2),
-      Math.max(0, rows.length - visibleCount)
-    )
-  );
-  // Show the group header when the first item of a group is at the top edge
-  if (scrollOffset > 0 && scrollOffset === selectedRow && rows[scrollOffset - 1]?.type === 'header') {
-    scrollOffset--;
+  const offsetRef = useRef(0);
+  const anchorRef = useRef('');
+  const [, rerender] = useState(0);
+  const anchor = `${category}|${selectedRow}|${rows.length}|${visibleCount}`;
+  if (anchor !== anchorRef.current) {
+    anchorRef.current = anchor;
+    let o = Math.max(0, Math.min(selectedRow - Math.floor(visibleCount / 2), maxOffset));
+    // Show the group header when the first item of a group is at the top edge
+    if (o > 0 && o === selectedRow && rows[o - 1]?.type === 'header') o--;
+    offsetRef.current = o;
+  }
+  offsetRef.current = Math.max(0, Math.min(offsetRef.current, maxOffset));
+  const scrollOffset = offsetRef.current;
+
+  if (scrollRef) {
+    scrollRef.current = (delta: number) => {
+      const next = Math.max(0, Math.min(offsetRef.current + delta, maxOffset));
+      if (next === offsetRef.current) return;
+      offsetRef.current = next;
+      rerender(n => n + 1);
+    };
   }
   const visible = rows.slice(scrollOffset, scrollOffset + visibleCount);
   const indent = groups ? '  ' : '';
   // Usage starts 2 columns after the widest left part (over all items, so it doesn't
   // move while scrolling)
   const usageColumn = showUsage
-    ? Math.max(0, ...items.map(i => leftWidth(i, indent, showTime, !groups))) + 2
+    ? Math.max(0, ...items.map(i => leftWidth(i, indent, showTime, !groups, showSkillTag))) + 2
     : 0;
 
   return (
@@ -246,6 +269,7 @@ export function ItemPanel({
             )}
             {scope && <Text> </Text>}
             {scope && <ScopeBadge scope={scope} />}
+            {showSkillTag && isSkill(item) &&<Text color="yellow">{SKILL_TAG}</Text>}
             {parent && <Text> </Text>}
             {parent && <PluginBadge name={parent.name} color={parent.color} />}
             </Box>

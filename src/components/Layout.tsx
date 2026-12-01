@@ -27,6 +27,7 @@ interface Props {
   onCategoryClick?: (index: number) => void;
   onItemClick?: (index: number) => void;
   onPanelClick?: (panel: 'categories' | 'items') => void;
+  itemScrollRef?: React.MutableRefObject<((delta: number) => void) | null>;
 }
 
 export function Layout({
@@ -50,6 +51,7 @@ export function Layout({
   onCategoryClick,
   onItemClick,
   onPanelClick,
+  itemScrollRef,
 }: Props) {
   const { cols, rows } = useTerminalSize();
 
@@ -105,6 +107,7 @@ export function Layout({
           onSearchCancel={onSearchCancel}
           visibleCount={visibleCount}
           height={panelHeight}
+          scrollRef={itemScrollRef}
         />
       </Box>
 

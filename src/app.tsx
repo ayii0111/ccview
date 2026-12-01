@@ -25,7 +25,8 @@ function getItemsForCategory(data: AppData, kind: CategoryKind): AnyItem[] {
   switch (kind) {
     case 'skills': return data.skills as AnyItem[];
     case 'agents': return data.agents as AnyItem[];
-    case 'commands': return data.commands as AnyItem[];
+    // Skills the model can't invoke are user-only slash commands: list them here too
+    case 'commands': return [...data.commands, ...data.skills.filter(s => s.usage?.autoDisabled)] as AnyItem[];
     case 'hooks': return data.hooks as AnyItem[];
     case 'plugins': return data.plugins as AnyItem[];
     case 'marketplaces': return data.marketplaces as AnyItem[];
@@ -130,6 +131,7 @@ export default function App({ data }: Props) {
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>(initial.scopeFilter);
   const [modalItem, setModalItem] = useState<AnyItem | null>(null);
   const modalScrollRef = useRef<((delta: number) => void) | null>(null);
+  const itemScrollRef = useRef<((delta: number) => void) | null>(null);
 
   const selectedCategory = CATEGORY_ORDER[selectedCategoryIndex];
 
@@ -170,16 +172,11 @@ export default function App({ data }: Props) {
 
   const selectedItem: AnyItem | null = filteredItems[selectedItemIndex] ?? null;
 
-  // Mouse/trackpad scroll — always scrolls the items panel
+  // Mouse/trackpad scroll — scrolls the items list (not the selection)
   useMouseScroll((direction) => {
     const delta = direction === 'down' ? 1 : -1;
-    if (modalItem) {
-      modalScrollRef.current?.(delta);
-      return;
-    }
-    setSelectedItemIndex(i =>
-      Math.max(0, Math.min(i + delta, filteredItems.length - 1))
-    );
+    if (modalItem) modalScrollRef.current?.(delta);
+    else itemScrollRef.current?.(delta);
   });
 
   useInput((input, key) => {
@@ -308,6 +305,7 @@ export default function App({ data }: Props) {
         else { setSelectedItemIndex(i); setActivePanel('items'); }
       }}
       onPanelClick={setActivePanel}
+      itemScrollRef={itemScrollRef}
     />
   );
 }
