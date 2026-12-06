@@ -7,8 +7,33 @@ import { mouse } from '../mouse-stdin.js';
 import { absoluteRect } from '../clickable.js';
 import type { AnyItem, Skill, Agent, Command, Hook, InstalledPlugin, Marketplace, Rule, TimeInfo } from '../types.js';
 import { formatDateTime, isHook } from '../parent.js';
-import { dirname, join } from 'path';
+import { basename, dirname, join } from 'path';
 import { readdirSync } from 'fs';
+
+const IS_WINDOWS = process.platform === 'win32';
+
+function copyToClipboard(text: string): void {
+  // clip.exe reads UTF-16LE when given a BOM, so non-ASCII paths survive.
+  if (IS_WINDOWS) execSync('clip', { input: Buffer.from('﻿' + text, 'utf16le'), stdio: ['pipe', 'ignore', 'ignore'] });
+  else execSync('pbcopy', { input: text, stdio: ['pipe', 'ignore', 'ignore'] });
+}
+
+function revealInFileManager(path: string): void {
+  if (IS_WINDOWS) {
+    spawn('explorer', [`/select,"${path}"`], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore' })
+      .on('error', () => {}).unref();
+  } else {
+    execSync(`open -R "${path}"`, { stdio: 'ignore' });
+  }
+}
+
+function openInVSCode(args: string[]): void {
+  // On Windows `code` is a .cmd shim, which only runs through a shell.
+  const child = IS_WINDOWS
+    ? spawn('code', args.map(a => `"${a}"`), { shell: true, detached: true, stdio: 'ignore', windowsHide: true })
+    : spawn('code', args, { detached: true, stdio: 'ignore' });
+  child.on('error', () => {}).unref();
+}
 
 function isSkill(item: AnyItem): item is Skill {
   return 'kind' in item && item.kind === 'skill';
@@ -47,7 +72,7 @@ function FilesSection({ dir }: { dir: string }) {
   return (
     <Section title={`Files (${fileCount}${tree.truncated ? '+' : ''})`}>
       <Box paddingX={2}>
-        <Text color="blue" bold>{dirname(dir) === dir ? dir : dir.split('/').pop()}/</Text>
+        <Text color="blue" bold>{dirname(dir) === dir ? dir : basename(dir)}/</Text>
       </Box>
       {tree.lines.map((l, i) => (
         <Box key={i} paddingX={2}>
@@ -413,7 +438,7 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
   const copyPath = () => {
     if (!path) return;
     try {
-      execSync('pbcopy', { input: path, stdio: ['pipe', 'ignore', 'ignore'] });
+      copyToClipboard(path);
       setCopied(true);
     } catch { /* ignore */ }
   };
@@ -443,7 +468,7 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
     // Skills: open the skill directory as the workspace plus SKILL.md, so the
     // whole structure is browsable/editable in VS Code
     const args = isSkill(item) ? [dirname(path), path] : [path];
-    try { spawn('code', args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); } catch { /* ignore */ }
+    try { openInVSCode(args); } catch { /* ignore */ }
   };
 
   useEffect(() => { setScroll(0); setExpanded(false); setCopied(false); }, [item]);
@@ -458,7 +483,7 @@ export function DetailModal({ item, onClose, scrollRef }: Props) {
   useInput((input, key) => {
     if (key.escape || input === 'q' || key.leftArrow || input === 'h') onClose();
     if ((input === 'o' || input === 'f') && path) {
-      try { execSync(`open -R "${path}"`, { stdio: 'ignore' }); } catch { /* ignore */ }
+      try { revealInFileManager(path); } catch { /* ignore */ }
     }
     if (input === 'e' && expandable) setExpanded(x => !x);
     if (input === 'c') openInCode();

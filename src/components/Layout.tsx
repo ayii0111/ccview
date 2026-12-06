@@ -65,7 +65,7 @@ export function Layout({
   const visibleCount = Math.max(4, panelHeight - 5);
 
   const scopeLabel = scopeFilter === 'all' ? 'all' : scopeFilter;
-  const projectName = projectRoot ? projectRoot.split('/').filter(Boolean).pop() : null;
+  const projectName = projectRoot ? projectRoot.split(/[\\/]/).filter(Boolean).pop() : null;
 
   return (
     <Box flexDirection="column" width={cols}>
